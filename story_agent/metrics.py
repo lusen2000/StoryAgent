@@ -1,9 +1,14 @@
 # -*- coding: utf-8 -*-
 """视觉验收指标层。
 
-所有分数都由图像像素真实计算得出；当缺少深度模型权重时，
-使用可解释的代理/规则实现并在名称上显式标注 (proxy)，绝不伪造满分。
-设置 SB_REAL_CLIP=1 可启用真实 CLIPScore（需能下载 CLIP 权重）。
+两种模式：
+  1) 真实模型（默认关闭）：SB_REAL_CLIP=1 用 CLIP ViT-B/32 算图文余弦；
+     SB_REAL_DINO=1 用 DINOv2 ViT-B/14 算图像特征余弦。权重需先用
+     tools/fetch_eval_models.py 下载到 models/eval/。
+  2) 代理模式（默认，零依赖）：缺少权重时用像素统计 + 规则的可解释实现，
+     并在 mode 字段显式标注 proxy / heuristic / rule-based，绝不伪造满分。
+
+真实模型的 mode 会标为 real，日志与报告里可直接核对。
 """
 from __future__ import annotations
 
@@ -78,25 +83,84 @@ def aesthetic_score(img: Image.Image, st: Dict[str, float]) -> Tuple[float, Dict
 # CLIPScore：真实 CLIP 或 可解释代理
 # ---------------------------------------------------------------------------
 _CLIP = None
+_DINO = None
+
+
+def _pick_device():
+    import torch
+    want = getattr(config, "EVAL_DEVICE", "cuda")
+    if want == "cuda" and not torch.cuda.is_available():
+        want = "cpu"
+    return want
 
 
 def _load_clip():
+    """返回 (model, processor, torch) 或 False。只认本地权重，不联网。"""
     global _CLIP
     if _CLIP is not None:
         return _CLIP
-    if os.getenv("SB_REAL_CLIP", "") != "1":
+    if not getattr(config, "REAL_CLIP", False):
         _CLIP = False
         return False
     try:
         import torch
         from transformers import CLIPModel, CLIPProcessor
-        mid = os.getenv("SB_CLIP_MODEL", "openai/clip-vit-base-patch32")
-        _CLIP = (CLIPModel.from_pretrained(mid),
-                 CLIPProcessor.from_pretrained(mid), torch)
+        path = str(config.CLIP_MODEL_DIR)
+        if not config.CLIP_MODEL_DIR.exists():
+            console_warn("CLIP 权重缺失: %s（先跑 tools/fetch_eval_models.py）" % path)
+            _CLIP = False
+            return False
+        model = CLIPModel.from_pretrained(path, local_files_only=True)
+        proc = CLIPProcessor.from_pretrained(path, local_files_only=True)
+        model.to(_pick_device()).eval()
+        _CLIP = (model, proc, torch)
         return _CLIP
-    except Exception:
+    except Exception as e:
+        console_warn("真实 CLIP 加载失败，回退 proxy: %s" % e)
         _CLIP = False
         return False
+
+
+def _load_dino():
+    """返回 (model, processor, torch) 或 False。只认本地权重，不联网。"""
+    global _DINO
+    if _DINO is not None:
+        return _DINO
+    if not getattr(config, "REAL_DINO", False):
+        _DINO = False
+        return False
+    try:
+        import torch
+        from transformers import AutoModel, AutoImageProcessor
+        path = str(config.DINO_MODEL_DIR)
+        if not config.DINO_MODEL_DIR.exists():
+            console_warn("DINOv2 权重缺失: %s（先跑 tools/fetch_eval_models.py）" % path)
+            _DINO = False
+            return False
+        model = AutoModel.from_pretrained(path, local_files_only=True)
+        proc = AutoImageProcessor.from_pretrained(path, local_files_only=True)
+        model.to(_pick_device()).eval()
+        _DINO = (model, proc, torch)
+        return _DINO
+    except Exception as e:
+        console_warn("真实 DINOv2 加载失败，回退 proxy: %s" % e)
+        _DINO = False
+        return False
+
+
+def console_warn(msg: str):
+    try:
+        from story_agent import console
+        console.warn("[metrics] " + msg)
+    except Exception:
+        print("[metrics] WARN " + msg)
+
+
+def _cos(a, b, torch):
+    """两张 [1,D] 特征矩阵的余弦相似度，返回 0-1。"""
+    a = torch.nn.functional.normalize(a.float(), dim=-1)
+    b = torch.nn.functional.normalize(b.float(), dim=-1)
+    return float((a * b).sum(dim=-1).clamp(-1, 1).item())
 
 
 _CUE = {
@@ -113,15 +177,21 @@ def clipscore(img: Image.Image, prompt: str, st: Dict[str, float]) -> Tuple[floa
     if real:
         try:
             model, proc, torch = real
+            dev = _pick_device()
             inputs = proc(text=[prompt[:400]], images=img, return_tensors="pt",
                           padding=True, truncation=True)
+            inputs = {k: v.to(dev) for k, v in inputs.items()}
             with torch.no_grad():
                 f = model(**inputs)
-                sim = float(f.logits_per_image[0, 0])
-            # CLIP cosine 典型 -10~35 映射到 0-1
-            return round(max(0.0, min(1.0, (sim + 5) / 35)), 4), "real", {"raw": round(sim, 3)}
-        except Exception:
-            pass
+                # 标准 CLIPScore：2.5 × max(0, cos)，再 clamp 到 0-1 适配统一尺度。
+                # 论文用 2.5 把 raw cosine 映射到与人工评分可比的量级；
+                # raw cos 0.28 → CLIPScore 0.71（≈71/100），不再是"28/100"的误读。
+                sim = _cos(f.image_embeds, f.text_embeds, torch)
+            score = max(0.0, min(1.0, 2.5 * sim))
+            return round(score, 4), "real(CLIP ViT-B/32, CLIPScore×2.5)", {
+                "raw_cosine": round(sim, 4), "scale": 2.5, "device": dev}
+        except Exception as e:
+            console_warn("真实 CLIP 推理失败，回退 proxy: %s" % e)
 
     # 代理：prompt 中视觉线索与图像色调/曝光的吻合度 + 主题词覆盖
     pl = prompt.lower()
@@ -202,10 +272,47 @@ def _dhash(img: Image.Image) -> np.ndarray:
     return (a[:, 1:] > a[:, :-1]).flatten()
 
 
+def dino_feature(img: Image.Image):
+    """提取 DINOv2 图像特征（CLS + patch 平均后 L2 归一化），失败返回 None。
+
+    供 dino_consistency 和 ConsistencyAgent 跨镜检查共用，避免重复加载模型。
+    """
+    real = _load_dino()
+    if not real:
+        return None
+    model, proc, torch = real
+    try:
+        dev = _pick_device()
+        inputs = proc(images=img, return_tensors="pt")
+        inputs = {k: v.to(dev) for k, v in inputs.items()}
+        with torch.no_grad():
+            out = model(**inputs)
+        last = out.last_hidden_state           # [1, N+1, D]
+        cls = last[:, 0, :]
+        patch = last[:, 1:, :].mean(dim=1)
+        feat = (cls + patch) / 2
+        feat = torch.nn.functional.normalize(feat.float(), dim=-1)
+        return feat.cpu()
+    except Exception as e:
+        console_warn("真实 DINOv2 推理失败: %s" % e)
+        return None
+
+
 def dino_consistency(img: Image.Image, ref: Image.Image | None,
                      st: Dict[str, float]) -> Tuple[float, str, Dict]:
     if ref is None:
         return 0.0, "no-ref", {}
+
+    # 真实 DINOv2：CLS+patch 特征余弦相似度
+    if getattr(config, "REAL_DINO", False):
+        f1, f2 = dino_feature(img), dino_feature(ref)
+        if f1 is not None and f2 is not None:
+            sim = _cos(f1, f2, __import__("torch"))
+            return round(max(0.0, min(1.0, sim)), 4), "real(DINOv2 ViT-B/14)", {
+                "raw_cosine": round(sim, 4),
+                "note": "CLS+patch mean, L2-normalized"}
+
+    # 代理：颜色分布 + 结构弱佐证
     h1, h2 = _hsv_hist(img), _hsv_hist(ref)
     color_sim = hist_similarity(h1, h2)
     # 构图哈希对"参考板 vs 剧情画面"没有可比性，只作弱佐证；

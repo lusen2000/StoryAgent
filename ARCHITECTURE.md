@@ -246,12 +246,14 @@ Mood: <情绪>
 
 **职责**：从图像像素真实计算分数；没有深度模型权重时用**可解释的代理实现**并显式标注 `proxy`，绝不伪造满分。
 
-| 指标 | 真实实现 | 代理实现（默认） |
+| 指标 | 真实实现（本地权重，需下载） | 代理实现（默认，零依赖） |
 |---|---|---|
-| CLIPScore | `SB_REAL_CLIP=1` 时加载 CLIP 模型算图文余弦相似度 | 从 prompt 视觉线索（雨/夜/火/金色等）与图像色调/曝光的吻合度 + prompt token 覆盖率算分，上限 0.96 |
-| 角色一致性 | 可替换真实 DINOv2 | 角色参考图 vs 镜头图的 HSV 直方图相似度（0.88 权重）+ dHash 结构弱佐证（0.12）；无参考图返回 `no-ref` |
+| CLIPScore | `SB_REAL_CLIP=1` 加载本地 CLIP ViT-B/32（`models/eval/clip`），标准口径 `2.5 × max(0, image/text embeds 余弦)` 并 clamp 到 0–1，mode=`real(CLIP ViT-B/32, CLIPScore×2.5)`，raw cosine 存 `raw_cosine` | 从 prompt 视觉线索（雨/夜/火/金色等）与图像色调/曝光的吻合度 + prompt token 覆盖率算分，上限 0.96 |
+| 角色一致性 | `SB_REAL_DINO=1` 加载本地 DINOv2 ViT-B/14（`models/eval/dinov2`），取 CLS+patch 平均特征余弦，mode=`real(DINOv2 ViT-B/14)` | 角色参考图 vs 镜头图的 HSV 直方图相似度（0.88 权重）+ dHash 结构弱佐证（0.12）；无参考图返回 `no-ref` |
 | 审美分 | — | 曝光/对比/色调层次/细节/色彩数五项加权 |
 | VLM 检查 | 配 `SB_VLM_ENDPOINT/KEY` 后调多模态模型给 plot/composition/integrity 分 | 规则式：情节关键词→必需视觉线索、构图偏离度、崩坏检测（纯色/极曝/平图/糊图） |
+
+真实模型权重由 `tools/fetch_eval_models.py` 下载（CLIP 走 hf-mirror、DINOv2 走 ModelScope，共约 1GB），只从本地加载（`local_files_only=True`）不联网；`SB_EVAL_DEVICE` 可选 `cuda`/`cpu`。实测 512×288 图：CLIP 单张 1.3s、DINOv2 单张 0.2s，合计峰值显存约 0.97GB。
 
 **基础统计** `image_stats`：亮度、对比度、饱和度、熵（色调层次）、锐度（Laplacian 或 numpy 近似）、色彩桶数；opencv 可选，没装也有 numpy 回退，保证最小依赖可跑。
 

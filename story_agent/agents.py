@@ -52,13 +52,14 @@ class ScriptAgent(BaseAgent):
 
     name = "ScriptAgent"
 
-    def run(self, mode: str = "rule") -> Blackboard:
+    def run(self, mode: str = "rule", style: str = "") -> Blackboard:
         bb = self.bb
         text = bb.story_text.strip()
-        parsed = script_parser.parse_story(text, mode=mode)
+        parsed = script_parser.parse_story(text, mode=mode, style=style)
         self.say("读入 %d 字故事（%s）：%s" % (len(text), parsed.mode, parsed.note))
         bb.title = parsed.title
         bb.meta["script_mode"] = parsed.mode
+        bb.meta["style"] = style or "auto"
 
         # 角色：外观 token 固化后写黑板，后续逐镜复用
         chars: Dict[str, Character] = {}
@@ -83,7 +84,8 @@ class ScriptAgent(BaseAgent):
         # 节拍
         beats = [Beat(beat_id=i + 1, text=b.text, title=b.title,
                       emotion=b.emotion, characters=b.characters,
-                      scene=b.location) for i, b in enumerate(parsed.beats)]
+                      scene=b.location, event_caption=b.event_caption)
+                 for i, b in enumerate(parsed.beats)]
         bb.post(self.name, "beats", beats)
         self.say("切出 %d 个叙事节拍，情绪曲线: %s"
                  % (len(beats), " → ".join(b.emotion for b in beats)))
@@ -192,12 +194,25 @@ class StoryboardAgent(BaseAgent):
                     if c in bb.characters and c not in seen:
                         seen.add(c)
                         chars.append(c)
+            # 一镜多拍时最多两条、且按主动作去重：地点不同但动作相同也算重复
+            caps, seen_actions = [], set()
+            for b in grp:
+                cap = b.event_caption
+                if not cap:
+                    continue
+                action = cap.split(", in ")[0]
+                if action in seen_actions:
+                    continue
+                seen_actions.add(action)
+                caps.append(cap)
+            event_caption = "; ".join(caps[:2])
             shots.append(Shot(
                 shot_id=i + 1, title=first.title or "第%d幕" % (i + 1),
                 beat_id=first.beat_id, shot_size=size, composition=comp,
                 lighting=light, camera=cam, characters=chars,
                 emotion=last.emotion, scene_hint=first.scene or "故事场景",
-                action=_action_text(proxy), seed=config.GEN["seed"] + i * 101,
+                action=_action_text(proxy), event_caption=event_caption,
+                seed=config.GEN["seed"] + i * 101,
             ))
         bb.post(self.name, "shots", shots)
         self.say("生成分镜表 %d 镜（要求 4-8 镜，按故事节拍动态编排）" % n)
@@ -225,7 +240,11 @@ class RenderAgent(BaseAgent):
         (outdir / "shots").mkdir(parents=True, exist_ok=True)
 
     def build_prompt(self, s: Shot) -> str:
-        """prompt 主体是这一镜的情节；角色外观只作一致性锚点，放在后面且精简。"""
+        """情节优先：视觉事件句 → 风格串 → 角色锚点 → 镜头语言。
+
+        事件句放最前，让生成器和 CLIP 先读到"这一镜发生了什么"；
+        风格串紧随其后，避免垫底被 77-token 截断吃掉。
+        """
         bb = self.bb
         cast = []
         for name in s.characters:
@@ -234,14 +253,22 @@ class RenderAgent(BaseAgent):
                 continue
             # 只取身份/服饰/面部三段，避免整段角色卡把情节挤到后面
             cast.append(", ".join(c.appearance.split(",")[:3]))
+        # 事件句优先，回退到原文情节串（兼容旧 storyboard.json）
+        plot = s.event_caption or s.action
+        # 前缀跟随风格：动漫预设不再说 "Cinematic film still"，避免把风格拽回真人电影
+        lead = {
+            "comic": "Anime textbook illustration depicting: ",
+            "mythic_ink": "Mythic ink-wash illustration depicting: ",
+            "newsreel_1911": "Documentary film still depicting: ",
+        }.get(getattr(bb, "meta", {}).get("style", ""), "Cinematic film still depicting: ")
         parts = [
-            "Cinematic film still depicting: " + s.action,
-            "Setting: " + s.scene_hint,
+            lead + plot,
+            bb.global_style,
             ("On screen: " + "; ".join(cast)) if cast else "",
+            "Setting: " + s.scene_hint,
             "Shot: %s, %s, %s" % (s.shot_size, s.camera, s.composition),
             s.lighting,
             "Mood: " + s.emotion,
-            bb.global_style,
         ]
         return ". ".join(p for p in parts if p)
 
@@ -318,6 +345,7 @@ class RenderAgent(BaseAgent):
         s.backend, s.attempts = info["backend"], attempt
         s.gen_seconds = info["seconds"]
         return img, info
+
 
 
 # ---------------------------------------------------------------------------
@@ -409,11 +437,23 @@ class ConsistencyAgent(BaseAgent):
         style_hit = sum(1 for s in bb.shots if bb.global_style in s.prompt)
         style_score = round(style_hit / max(len(bb.shots), 1), 4)
 
-        # 跨镜图像色彩分布一致性（HSV 直方图两两比对的均值和）
-        hists = [metrics._hsv_hist(im) for im in imgs]
-        pair = [metrics.hist_similarity(hists[i], hists[j])
-                for i in range(len(hists))
-                for j in range(i + 1, len(hists))]
+        # 跨镜一致性：真实 DINOv2 特征余弦（开启时）或 HSV 直方图代理
+        import torch as _torch
+        dino_mode = "proxy(hsv-palette)"
+        if getattr(config, "REAL_DINO", False):
+            feats = [metrics.dino_feature(im) for im in imgs]
+            if all(f is not None for f in feats) and len(feats) >= 2:
+                pair = [metrics._cos(feats[i], feats[j], _torch)
+                        for i in range(len(feats))
+                        for j in range(i + 1, len(feats))]
+                dino_mode = "real(DINOv2 ViT-B/14)"
+            else:
+                pair = []
+        else:
+            hists = [metrics._hsv_hist(im) for im in imgs]
+            pair = [metrics.hist_similarity(hists[i], hists[j])
+                    for i in range(len(hists))
+                    for j in range(i + 1, len(hists))]
         image_style = round(float(np.mean(pair)) if pair else 0.0, 4)
 
         passed = sum(1 for s in bb.shots if s.review.get("passed"))
@@ -421,6 +461,7 @@ class ConsistencyAgent(BaseAgent):
             "character_consistency": char_scores,
             "style_string_consistency": style_score,
             "cross_shot_palette_consistency": image_style,
+            "cross_shot_mode": dino_mode,
             "emotion_arc": [s.emotion for s in bb.shots],
             "shots": len(bb.shots),
             "review_passed": passed,
@@ -431,8 +472,8 @@ class ConsistencyAgent(BaseAgent):
         self.say("角色外观 token 复用率: " +
                  ", ".join("%s=%.2f" % (k, v) for k, v in char_scores.items()))
         self.say("全局风格串一致率 = %.3f" % style_score)
-        self.say("跨镜色彩分布一致性 = %.3f (%d 组两两比对)"
-                 % (image_style, len(pair)))
+        self.say("跨镜一致性 = %.3f (%s, %d 组两两比对)"
+                 % (image_style, dino_mode, len(pair)))
         self.say("验收通过 %d/%d 镜" % (passed, len(bb.shots)))
 
         self._contact_sheet(imgs)

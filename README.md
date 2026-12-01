@@ -110,7 +110,8 @@ set PY=E:\Anaconda\envs\showo2\python.exe
 - **外观**：按角色上下文命中“农夫/士兵/将军/女子/老者”等线索合成稳定英文 token，并按名字哈希固定配色；
 - **场景/情绪/标题**：地点、时间、天气、情绪词表动态命中；标题取台词或首句；
 - **时代风格**：识别秦/三国/汉/唐/宋/明/清等词生成全局风格串，未识别则不套朝代；
-- **节拍与镜头语言**：按段落/句子切 4–8 拍；景别（特写/近景/中景/全景/远景）、构图、光线、运镜由每拍关键词动态选择。
+- **节拍与镜头语言**：按段落/句子切 4–8 拍；景别（特写/近景/中景/全景/远景）、构图、光线、运镜由每拍关键词动态选择；
+- **视觉事件句**：每拍按动词词典抽出"主体+动作+物件"的英文短句（`event_caption`），一拍一个事件、一镜最多两句并去重，写进 `Beat`/`Shot`；`build_prompt` 以它开头，风格串紧随其后，避免情节被角色/风格 token 挤到后面或被 CLIP 的 77-token 截断吃掉。
 
 旧版把陈胜专用的角色表和 8 镜方案写成常量，换故事就失效；现在这些常量已全部移除。已用《陈胜起义》《草船借箭》《火烧连营》三个不同故事验证同一条流水线。
 
@@ -138,14 +139,51 @@ LLM 按固定 JSON schema 输出 `title / global_style / characters / beats`，�
 
 ### 3.5 验收与修复
 
-`story_agent/metrics.py` 计算四类分数：
+`story_agent/metrics.py` 计算四类分数，每项都有 **real（真实模型）** 和 **proxy（零依赖代理）** 两条路径，当前用哪条在日志与报告的 `modes` 字段里显式标注：
 
-- **CLIPScore**：默认用视觉线索色调匹配 + prompt token 覆盖的 `proxy` 实现；`SB_REAL_CLIP=1` 时加载真实 CLIP 权重；
-- **角色一致性**：角色参考图 vs 镜头图的颜色/结构代理；可替换真实 DINOv2；
-- **审美分**：曝光、对比、熵、锐度、色彩层数的像素统计启发式；
+- **CLIPScore**：`SB_REAL_CLIP=1` 加载本地 CLIP ViT-B/32，用标准 CLIPScore `2.5 × max(0, 图文余弦)` 并 clamp 到 0–1（raw cosine 同时记在 `raw_cosine` 字段可追溯）；否则用视觉线索色调匹配 + prompt token 覆盖的 `proxy`。注意这是评分口径换算，不提升图像语义本身：raw 0.28 → 0.71，对应 71/100；
+- **角色一致性**：`SB_REAL_DINO=1` 加载本地 DINOv2 ViT-B/14，取 CLS+patch 平均特征余弦；否则用角色参考图 vs 镜头图的颜色/结构代理；
+- **审美分**：曝光、对比、熵、锐度、色彩层数的像素统计启发式（无模型路径）；
 - **VLM 检查**：配置 `SB_VLM_ENDPOINT/KEY` 后调多模态模型；否则用规则式情节/构图/崩坏检查。
 
-不达标时：曝光/对比/锐度类问题做局部修复；情节不符或崩坏则换 seed 重画，单镜最多 `max_repair=2` 次。所有分数来自真实图像统计；`proxy` 只表示未加载深度模型权重，不是写死的 1.0。
+跨镜一致性同理：`REAL_DINO` 开启时用 DINOv2 特征两两余弦，否则用 HSV 色彩直方图代理。
+
+不达标时：曝光/对比/锐度类问题做局部修复；情节不符或崩坏则换 seed 重画，单镜最多 `max_repair=2` 次。`proxy` 只表示未加载深度模型权重，不是写死的 1.0。
+
+#### 启用真实 CLIP / DINOv2
+
+```bash
+# 1) 下载权重到 models/eval/{clip,dinov2}（约 1 GB，走 hf-mirror + ModelScope）
+python tools/fetch_eval_models.py
+
+# 2) 开启真实指标（可只开其中一个）
+set SB_REAL_CLIP=1
+set SB_REAL_DINO=1
+python main.py --story caochuan --backend mock --shots 4
+```
+
+配置（均在 `config.py`，可用环境变量覆盖）：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `SB_REAL_CLIP` | 关 | 真实 CLIPScore 开关 |
+| `SB_REAL_DINO` | 关 | 真实 DINOv2 一致性开关 |
+| `SB_CLIP_MODEL_DIR` | `models/eval/clip` | CLIP 权重目录 |
+| `SB_DINO_MODEL_DIR` | `models/eval/dinov2` | DINOv2 权重目录 |
+| `SB_EVAL_DEVICE` | `cuda` | 评估设备；`cpu` 可省显存但更慢 |
+| `SB_TH_CLIP` | `0.40` | CLIP 通过阈值。真实 CLIP 已改用 CLIPScore×2.5 口径，建议设 `0.60`（≈60/100）；默认值按 proxy 尺度校准 |
+
+实测（RTX 5060 Ti 16GB，512×288 图）：CLIP 加载 13.7s / 单张 1.3s，DINOv2 加载 0.7s / 单张 0.2s，合计峰值显存约 **0.97 GB**，可与 Z-Image 串行使用。模型只从本地加载（`local_files_only=True`），不联网。
+
+> **注意分数 calibrate**：real 与 proxy 的数值分布差异很大。实测同一张图 CLIP proxy≈0.57 而 real≈0.29（CLIP 余弦对中文古风图天然偏低），DINO proxy≈0.47 而 real≈0.78。默认阈值（`overall 0.60 / clip 0.40 / dino 0.42`）是按 proxy 设的，开启真实指标后 CLIP 项会大量判 FAIL。所有阈值都可用环境变量覆盖，无需改代码：
+>
+> ```bash
+> set SB_TH_CLIP=0.20        # 真实 CLIP 推荐 0.18~0.25（中文 prompt + 古风图）
+> set SB_TH_DINO=0.55        # 真实 DINO 推荐 0.50~0.60
+> set SB_TH_OVERALL=0.55
+> ```
+>
+> 正式实验前应在开发集上重新校准，不要直接混用两套分数做对比。跨镜一致性报告里的 `real(DINOv2 ViT-B/14)` 只作观测指标，不参与单镜 PASS 判定。
 
 ### 3.6 分镜册与预览长图
 
@@ -161,6 +199,7 @@ LLM 按固定 JSON schema 输出 `title / global_style / characters / beats`，�
 |---|---|
 | `--story NAME\|路径.txt` | `stories/` 下故事名（不含扩展名），或任意 `.txt` 路径 |
 | `--script-mode rule\|llm\|auto` | 分镜/剧本来源，默认 `rule` |
+| `--style` | 风格预设：`mythic_ink` / `qin_rain` / `newsreel_1911` / `wuxia_epic` / `comic`（日系动漫课本插图风）；留空按朝代自动推导。写错名字会直接报错，不再静默回退 |
 | `--backend auto\|zimage\|mock\|cloud` | 出图后端，默认 `auto`；最小运行用 `mock` |
 | `--mode auto\|offload\|sequential\|full_gpu\|cpu\|manual` | Z-Image 显存策略 |
 | `--shots 4..8` | 分镜数，默认 8，实际会限制到 4–8 |
@@ -253,6 +292,7 @@ __pycache__/ *.py[cod]                 # Python 缓存
 
 - **最小必需**：`numpy`、`Pillow` —— 足够跑 `rule + mock`；
 - **可选增强**：`opencv-python`（更好的图像统计，不装也有 numpy 回退）、`requests`（云侧接口/下载脚本）；
+- **真实 CLIP / DINOv2**：`torch>=2.7.0+cu128`、`transformers>=4.57.6`，权重经 `tools/fetch_eval_models.py` 下载到 `models/eval/`（该目录被 gitignore 忽略，可重建）；
 - **真实 Z-Image**：`torch>=2.7.0+cu128`、`diffusers==0.36.0`、`transformers>=4.57.6`、`accelerate>=1.0`、`safetensors>=0.4`。
 
 `tools/bootstrap_diffusers.py` 会从镜像下载 4.6MB wheel 并解压到 `vendor/`；`config.py` 自动把 `vendor/` 插到 `sys.path` 最前，因此不需要修改 conda 环境。
@@ -262,7 +302,7 @@ __pycache__/ *.py[cod]                 # Python 缓存
 ## 6. 已知限制
 
 - Z-Image-Turbo 是纯 T2I，没有原生 IP-Adapter；角色一致性靠“固化外观 token + 固定 seed + 参考图验收”，不是像素级身份锁定。
-- 代理一致性指标可能把“参考板 vs 剧情画面”的构图差异误判为角色不一致；接入真实 DINOv2/VLM 可缓解。
+- 代理一致性指标可能把“参考板 vs 剧情画面”的构图差异误判为角色不一致；`SB_REAL_DINO=1` 用真实 DINOv2 特征可缓解。
 - rule 版姓名抽取基于姓氏字典 + 词频，生僻复姓或只出现一次的角色可能漏抽；用 `--script-mode llm` 可提升准确率。
 - prompt 以**中文情节为主体**（Z-Image 的 Qwen3 文本编码器支持中文），角色外观/镜头语言用英文作一致性锚点；真实 CLIPScore 对中文不友好，proxy 指标不受影响。
 - 预览与 HTML 使用中文字体；字体缺失时自动回退到 PIL 默认字体，不影响生成流程。

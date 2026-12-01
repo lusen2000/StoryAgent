@@ -27,6 +27,7 @@ from story_agent.agents import (ConsistencyAgent, RenderAgent, ReviewerAgent,
                                 ScriptAgent, StoryboardAgent)
 from story_agent.backends import build_backend
 from story_agent.blackboard import Blackboard
+from story_agent.script_parser import STYLE_PRESETS
 
 
 def parse_args():
@@ -35,6 +36,8 @@ def parse_args():
                    help="故事文件名(不含 .txt) 或任意 .txt 路径")
     p.add_argument("--script-mode", default="rule", choices=["rule", "llm", "auto"],
                    help="预处理模式：rule=规则文本处理(默认)，llm=结构化抽取，auto=有LLM配置先用LLM再回退")
+    p.add_argument("--style", default="", choices=[""] + list(STYLE_PRESETS.keys()),
+                   help="风格预设：%s；留空则按故事朝代自动推导" % "/".join(STYLE_PRESETS.keys()))
     p.add_argument("--backend", default="auto", choices=["auto", "zimage", "mock", "cloud"])
     p.add_argument("--mode", default="auto",
                    choices=["auto", "offload", "sequential", "manual",
@@ -80,8 +83,9 @@ def main() -> int:
     bb = Blackboard(title=story_path.stem, story_text=story_text)
     console.kv("故事文本", "%d 字 / %s" % (len(story_text), story_path.name))
     console.kv("预处理模式", args.script_mode)
+    console.kv("风格预设", args.style or "auto(按朝代推导)")
 
-    # ---------- 后端选择 ----------
+    # ---------- 后端选择 --------- -
     console.stage(0, "环境探测 / 后端选择")
     from story_agent.backends import ZImageBackend
     z = ZImageBackend()
@@ -113,11 +117,10 @@ def main() -> int:
         console.warn("后端就绪: %s（降级）" % backend.name)
     bb.meta["backend"] = backend.name
     bb.meta["run_id"] = run_id
-
     # ================= STAGE 1 预处理 =================
     console.stage(1, "预处理 PREPROCESS",
                   "Script Agent 抽取角色/场景/情绪 → Storyboard Agent 编排分镜表")
-    ScriptAgent(bb, outdir).run(mode=args.script_mode)
+    ScriptAgent(bb, outdir).run(mode=args.script_mode, style=args.style)
     shots = StoryboardAgent(bb, outdir).run(max_shots=args.shots)
     console.ok("预处理完成：%d 个角色 / %d 个场景 / %d 个节拍 / %d 个镜头"
                % (len(bb.characters), len(bb.scenes), len(bb.beats), len(shots)))

@@ -1,17 +1,14 @@
-@echo off
-chcp 65001 >nul
-setlocal
-set PYTHONIOENCODING=utf-8
-set "ROOT=%~dp0"
-set "PY=%ROOT%.venv-cuda\Scripts\python.exe"
-if not exist "%PY%" set "PY=E:\Anaconda\envs\showo2\python.exe"
-cd /d "%ROOT%"
-set "SB_MODEL_DIR=%ROOT%models\Z-Image-Turbo"
-if exist "%ROOT%models\Z-Image-Turbo-bf16\model_index.json" set "SB_MODEL_DIR=%ROOT%models\Z-Image-Turbo-bf16"
+set PY=E:\Anaconda\envs\showo2\python.exe
+set SB_MODEL_DIR=E:\PyProj\t2i-story-agent\models\Z-Image-Turbo-bf16
 
-echo [StoryBoard Agent] Python: %PY%
-echo [StoryBoard Agent] 权重目录: %SB_MODEL_DIR%
-"%PY%" main.py --mode sequential %*
+set SB_REAL_CLIP=1
+set SB_REAL_DINO=1
+set SB_TH_CLIP=0.30
+set SB_TH_DINO=0.55
+set SB_TH_OVERALL=0.55
+
+
+"%PY%" main.py --story nvwa --backend zimage --mode sequential --shots 4 --size 512x288 --style comic
 echo.
 pause
 endlocal

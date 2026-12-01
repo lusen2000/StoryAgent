@@ -40,6 +40,7 @@ class ParsedBeat:
     location: str = ""
     time: str = ""
     weather: str = ""
+    event_caption: str = ""        # 情节优先的视觉事件句
 
 
 @dataclass
@@ -146,6 +147,67 @@ _BASE_STYLE = ("cinematic historical epic film still, %s, dramatic chiaroscuro l
                "realistic oil-painting texture, wuxia color grading with russet and "
                "steel-blue tones, film grain, shallow depth of field, anamorphic lens, "
                "high contrast, epic scale, 2.39:1 cinematic framing")
+
+# ---- 视觉事件句：按动词/情节线索把中文节拍压成"主体+动作+物件"的英文短句 ----
+# 通用叙事动作，不绑定任何具体故事；命中多条时按出现顺序取前两条。
+_ACTION_VISUALS = [
+    (r"佣耕|耕|锄|垄上|田", "tilling the fields with a hoe"),
+    (r"揭竿|斩木|起事|起义|举兵|召令|徒属", "raising crude weapons and banners in open revolt"),
+    (r"登高|高台|登台|振臂|呼喊|高呼|宣言", "standing elevated, addressing a crowd below"),
+    (r"低声|压低|密谋|耳语|相对而坐|商议|窃", "two figures leaning in, whispering in shadow"),
+    (r"狐鸣|篝火|丛祠|鬼火|狐影", "a fox cry and flickering watchfire at a shrine at night"),
+    (r"鱼腹|丹书|帛书|藏书|书帛|置书", "a hidden silk message discovered inside a fish"),
+    (r"哭|泣|悲痛|哀|怅恨|流离|凄惨", "grief-stricken figures amid a stricken land"),
+    (r"洪水|倾泻|裂开|缺口|天柱|补天|熔|石浆|五色石", "cataclysm, a cracked sky being mended with molten coloured stone"),
+    (r"斩|杀|黑龙|猛兽|恶兽|驱散", "a hero slaying a dark beast"),
+    (r"耕种|重新|安宁|恢复|守护|铭记", "people resuming peaceful daily life under a protective figure"),
+    (r"枪响|新军|革命党|武昌|城头", "revolutionaries storming a city gate at gunfire"),
+    (r"奔走|呼号|传播|思想", "an orator rallying supporters in the streets"),
+    (r"独立|宣布|成立|就任|临时政府|共和|约法", "a new republic proclaimed, a leader sworn in before a crowd"),
+    (r"推翻|专制|封建|统治|制度|观念", "a toppled throne and citizens breaking old symbols"),
+    (r"争斗|撞倒|不周山|大火|蔓延", "two cosmic forces clashing, a great pillar collapsing"),
+    (r"草船|雾中|擂鼓|呐喊|借箭", "boats advancing through mist as drums and shouts ring out"),
+    (r"火攻|火烧|连环|束草|引火|烈焰", "chained ships engulfed in a spreading firestorm"),
+    (r"议|谋划|计|对策|部署", "commanders leaning over a map, planning"),
+]
+
+# ---- 风格预设：--style 选一个覆盖全局风格串，不写死任何故事 ----
+STYLE_PRESETS = {
+    "mythic_ink": ("mythic Chinese ink-wash epic, flowing brushwork, jade-green and cinnabar "
+                   "accents, divine light through clouds, flowing silk robes, high contrast"),
+    "qin_rain": ("Qin-dynasty wartime realism, cold rain and mud, bronze and earth tones, "
+                 "worn hemp clothes, harsh overcast light, gritty film grain"),
+    "newsreel_1911": ("1911 documentary newsreel look, sepia and desaturated blue, period suits "
+                      "and military uniforms, grainy 35mm film, handheld street realism"),
+    "wuxia_epic": ("wuxia color grading with russet and steel-blue tones, dramatic chiaroscuro, "
+                   "oil-painting texture, anamorphic lens, epic scale, 2.39:1 framing"),
+    "comic": ("Modern anime textbook illustration style, clean precise lineart, flat cel shading, "
+              "bright pastel palette, clear didactic composition, soft gradient background, "
+              "simplified friendly features, crisp outlines, even gentle lighting"),
+}
+
+
+def _event_caption(text: str, location: str) -> str:
+    """把节拍原文压成一句情节主体的视觉事件句：只取最先出现的那一条主动作。
+
+    一拍只描述一个事件；多拍合并由 StoryboardAgent 负责，避免把整段故事的动作
+    全串进来变成 keyword soup。
+    """
+    s = re.sub(r"\s+", "", text)
+    # 按在文本中首次出现的位置排序，取最靠前的一条 —— 即这一拍真正发生的事
+    hits = []
+    for pat, en in _ACTION_VISUALS:
+        m = re.search(pat, s)
+        if m:
+            hits.append((m.start(), en))
+    hits.sort(key=lambda x: x[0])
+    if not hits:
+        # 没有动词命中时，退回"具体地点 + 首句"的保守句，避免空泛
+        base = re.sub(r"[「」『』“”\"'《》〈〉]", "", s)
+        base = re.split(r"[。！？!?；;，,]", base)[0][:32]
+        return "a pivotal scene of %s, in %s" % (base or "the story", location)
+    loc = "" if location in ("故事场景", "", "故事") else location
+    return "%s, in %s" % (hits[0][1], loc) if loc else hits[0][1]
 
 
 # ---------------------------------------------------------------------------
@@ -322,11 +384,13 @@ def parse_rule(text: str) -> ParsedStory:
             if re.search(pat, b) and gname not in present:
                 present.append(gname)
         emo = next((v for p, v in _EMOTION_BUCKETS if re.search(p, b)), "叙事推进")
+        loc = _pick(_LOCATION_WORDS, b, "故事场景")
         beats.append(ParsedBeat(
             text=b, title=_clean_title(b, i + 1), emotion=emo, characters=present,
-            location=_pick(_LOCATION_WORDS, b, "故事场景"),
+            location=loc,
             time=_pick(_TIME_WORDS, b, "白天"),
             weather=_pick(_WEATHER_WORDS, b, "常态"),
+            event_caption=_event_caption(b, loc),
         ))
     # 未识别到中国朝代的故事，去掉外观 token 里写死的"Chinese"，避免误导 T2I
     if era == "a dramatic cinematic setting":
@@ -348,9 +412,9 @@ _LLM_SYSTEM = """你是专业影视剧本分析师。把用户给的故事结构
   "title": "简短故事标题",
   "global_style": "一段英文视觉风格串，用于文生图，包含时代/地域/色调/镜头语言",
   "characters": [{"name":"角色名","aliases":[],"appearance":"英文外貌描述，稳定可复用","role":"身份","palette":[r,g,b]}],
-  "beats": [{"text":"原文节拍","title":"4-12字镜头标题","emotion":"情绪","characters":["角色名"],"location":"地点","time":"时间","weather":"天气"}]
+  "beats": [{"text":"原文节拍","title":"4-12字镜头标题","emotion":"情绪","characters":["角色名"],"location":"地点","time":"时间","weather":"天气","event_caption":"英文视觉事件句，主体+动作+具体物件，情节优先，不超过25词"}]
 }
-要求：beats 4-8 个，按叙事顺序；characters 覆盖所有具名角色和主要群体；appearance 必须具体（年龄/服饰/面部/气质）。
+要求：beats 4-8 个，按叙事顺序；characters 覆盖所有具名角色和主要群体；appearance 必须具体（年龄/服饰/面部/气质）；event_caption 必须描述这一拍发生了什么具体事件（谁在做什么、出现什么物件），不要写成角色清单或氛围词。
 只输出 JSON。"""
 
 
@@ -392,12 +456,16 @@ def parse_llm(text: str) -> ParsedStory:
         ))
     beats = []
     for b in d.get("beats", []):
+        loc = str(b.get("location", ""))
+        cap = str(b.get("event_caption", ""))
+        if not cap:
+            cap = _event_caption(str(b.get("text", "")), loc)
         beats.append(ParsedBeat(
             text=str(b.get("text", "")), title=str(b.get("title", "")),
             emotion=str(b.get("emotion", "")),
             characters=[str(x) for x in b.get("characters", [])],
-            location=str(b.get("location", "")), time=str(b.get("time", "")),
-            weather=str(b.get("weather", "")),
+            location=loc, time=str(b.get("time", "")),
+            weather=str(b.get("weather", "")), event_caption=cap,
         ))
     return ParsedStory(
         title=str(d.get("title", "故事分镜")),
@@ -406,15 +474,24 @@ def parse_llm(text: str) -> ParsedStory:
         note="LLM 结构化抽取")
 
 
-def parse_story(text: str, mode: str = "auto") -> ParsedStory:
-    """mode: rule | llm | auto（auto = 有 LLM 配置则先试 LLM，失败回退规则）。"""
+def parse_story(text: str, mode: str = "auto", style: str = "") -> ParsedStory:
+    """mode: rule | llm | auto；style: 风格预设名，覆盖全局风格串。"""
     want_llm = mode == "llm" or (mode == "auto" and
                                  bool(os.getenv("SB_LLM_KEY") or os.getenv("SB_LLM_BASE")))
+    parsed = None
     if want_llm:
         try:
-            return parse_llm(text)
+            parsed = parse_llm(text)
         except Exception as e:
             fallback = parse_rule(text)
             fallback.note = "LLM 不可用(%s) → 已回退规则抽取" % str(e)[:90]
-            return fallback
-    return parse_rule(text)
+            parsed = fallback
+    if parsed is None:
+        parsed = parse_rule(text)
+    if style:
+        if style not in STYLE_PRESETS:
+            raise ValueError("未知风格预设 %r；可选：%s"
+                             % (style, ", ".join(STYLE_PRESETS.keys())))
+        parsed.global_style = STYLE_PRESETS[style]
+        parsed.note += " · 风格预设=%s" % style
+    return parsed

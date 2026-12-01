@@ -38,6 +38,7 @@ class Beat:
     emotion: str = ""
     characters: List[str] = field(default_factory=list)
     scene: str = ""
+    event_caption: str = ""        # 英文视觉事件句：主体+动作+物件+地点，情节优先
 
 
 @dataclass
@@ -54,6 +55,7 @@ class Shot:
     emotion: str = ""
     scene_hint: str = ""
     action: str = ""
+    event_caption: str = ""        # 英文视觉事件句，build_prompt 以此为主体
     prompt: str = ""               # Render Agent 拼装后回填
     negative_prompt: str = ""
     seed: int = 0

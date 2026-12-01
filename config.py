@@ -21,6 +21,17 @@ OUTPUT_ROOT = ROOT / "output"
 STORY_DIR = ROOT / "stories"
 CACHE_DIR = ROOT / ".cache"
 
+# ---- 评估用真实模型（可选，需先运行 tools/fetch_eval_models.py 下载）----
+# SB_REAL_CLIP=1 启用真实 CLIPScore；SB_REAL_DINO=1 启用真实 DINOv2 一致性
+EVAL_MODEL_DIR = ROOT / "models" / "eval"
+REAL_CLIP = os.getenv("SB_REAL_CLIP", "") == "1"
+REAL_DINO = os.getenv("SB_REAL_DINO", "") == "1"
+# 允许覆盖路径（如改成自己的权重目录）；默认指向本地 models/eval/{clip,dinov2}
+CLIP_MODEL_DIR = Path(os.getenv("SB_CLIP_MODEL_DIR", str(EVAL_MODEL_DIR / "clip")))
+DINO_MODEL_DIR = Path(os.getenv("SB_DINO_MODEL_DIR", str(EVAL_MODEL_DIR / "dinov2")))
+# 评估模型设备：默认 cuda（与生成同卡，评估阶段生成模型已 offload），cpu 可省显存但更慢
+EVAL_DEVICE = os.getenv("SB_EVAL_DEVICE", "cuda")
+
 # 所有缓存写 E: 盘，不占 C: 系统盘
 os.environ.setdefault("HF_HOME", str(CACHE_DIR / "hf"))
 os.environ.setdefault("HUGGINGFACE_HUB_CACHE", str(CACHE_DIR / "hf" / "hub"))
@@ -44,12 +55,14 @@ GEN = {
 }
 
 # ---- 验收阈值 ----
+# 默认值按 proxy 分数分布校准；启用真实 CLIP/DINO 后分数尺度不同，
+# 可用 SB_TH_CLIP / SB_TH_DINO / SB_TH_OVERALL 等环境变量覆盖，不必改代码。
 THRESHOLDS = {
-    "overall": 0.60,
-    "clip": 0.40,
-    "dino": 0.42,
-    "aesthetic": 0.42,
-    "vlm": 0.55,
+    "overall": float(os.getenv("SB_TH_OVERALL", "0.60")),
+    "clip": float(os.getenv("SB_TH_CLIP", "0.40")),
+    "dino": float(os.getenv("SB_TH_DINO", "0.42")),
+    "aesthetic": float(os.getenv("SB_TH_AESTHETIC", "0.42")),
+    "vlm": float(os.getenv("SB_TH_VLM", "0.55")),
     "max_repair": 2,        # 单镜最多重画次数
 }
 
