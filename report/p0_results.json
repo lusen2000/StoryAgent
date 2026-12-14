@@ -1,0 +1,2040 @@
+{
+  "p01": {
+    "n": 60,
+    "agreement": 0.7833,
+    "kappa": 0.306,
+    "a_positive": 56,
+    "b_positive": 43,
+    "per_story": {
+      "ccjj": {
+        "n": 12,
+        "agreement": 0.917
+      },
+      "chensheng": {
+        "n": 12,
+        "agreement": 0.75
+      },
+      "dayu": {
+        "n": 12,
+        "agreement": 1.0
+      },
+      "nvwa": {
+        "n": 12,
+        "agreement": 0.75
+      },
+      "xhgm": {
+        "n": 12,
+        "agreement": 0.5
+      }
+    },
+    "items": [
+      {
+        "id": "ccjj1a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "ccjj1b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "ccjj1c",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "ccjj2a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "ccjj2b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "ccjj2c",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "ccjj3a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "ccjj3b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "ccjj3c",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "ccjj4a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "ccjj4b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "ccjj4c",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "cs1a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "cs1b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "cs1c",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "cs2a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "cs2b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "cs2c",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "cs3a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "cs3b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "cs3c",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "cs4a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "cs4b",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "cs4c",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "dy1a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "dy1b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "dy1c",
+        "a": 0,
+        "b": 0
+      },
+      {
+        "id": "dy2a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "dy2b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "dy2c",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "dy3a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "dy3b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "dy3c",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "dy4a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "dy4b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "dy4c",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "nw1a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "nw1b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "nw1c",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "nw2a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "nw2b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "nw2c",
+        "a": 0,
+        "b": 0
+      },
+      {
+        "id": "nw3a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "nw3b",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "nw3c",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "nw4a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "nw4b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "nw4c",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "xh1a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "xh1b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "xh1c",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "xh2a",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "xh2b",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "xh2c",
+        "a": 0,
+        "b": 0
+      },
+      {
+        "id": "xh3a",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "xh3b",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "xh3c",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "xh4a",
+        "a": 1,
+        "b": 1
+      },
+      {
+        "id": "xh4b",
+        "a": 1,
+        "b": 0
+      },
+      {
+        "id": "xh4c",
+        "a": 0,
+        "b": 0
+      }
+    ]
+  },
+  "p02": {
+    "n": 120,
+    "dev_n": 72,
+    "test_n": 48,
+    "threshold": -2.432,
+    "unclear_band": 0.5,
+    "thresholds": {
+      "cos": 0.6,
+      "S": 0.6
+    },
+    "dev_metrics": {
+      "cosine": {
+        "n": 72,
+        "tp": 2,
+        "fp": 4,
+        "fn": 27,
+        "tn": 39,
+        "precision": 0.3333,
+        "recall": 0.069,
+        "f1": 0.1143,
+        "false_reject": 4,
+        "false_accept": 27
+      },
+      "weighted": {
+        "n": 72,
+        "tp": 0,
+        "fp": 0,
+        "fn": 29,
+        "tn": 43,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "false_reject": 0,
+        "false_accept": 29
+      },
+      "weighted_vqa": {
+        "n": 72,
+        "tp": 18,
+        "fp": 18,
+        "fn": 11,
+        "tn": 25,
+        "precision": 0.5,
+        "recall": 0.6207,
+        "f1": 0.5538,
+        "false_reject": 18,
+        "false_accept": 11
+      },
+      "vqa_only": {
+        "n": 72,
+        "tp": 18,
+        "fp": 18,
+        "fn": 11,
+        "tn": 25,
+        "precision": 0.5,
+        "recall": 0.6207,
+        "f1": 0.5538,
+        "false_reject": 18,
+        "false_accept": 11
+      }
+    },
+    "test_metrics": {
+      "cosine": {
+        "n": 48,
+        "tp": 1,
+        "fp": 2,
+        "fn": 23,
+        "tn": 22,
+        "precision": 0.3333,
+        "recall": 0.0417,
+        "f1": 0.0741,
+        "false_reject": 2,
+        "false_accept": 23
+      },
+      "weighted": {
+        "n": 48,
+        "tp": 6,
+        "fp": 3,
+        "fn": 18,
+        "tn": 21,
+        "precision": 0.6667,
+        "recall": 0.25,
+        "f1": 0.3636,
+        "false_reject": 3,
+        "false_accept": 18
+      },
+      "weighted_vqa": {
+        "n": 48,
+        "tp": 16,
+        "fp": 12,
+        "fn": 8,
+        "tn": 12,
+        "precision": 0.5714,
+        "recall": 0.6667,
+        "f1": 0.6154,
+        "false_reject": 12,
+        "false_accept": 8
+      },
+      "vqa_only": {
+        "n": 48,
+        "tp": 14,
+        "fp": 10,
+        "fn": 10,
+        "tn": 14,
+        "precision": 0.5833,
+        "recall": 0.5833,
+        "f1": 0.5833,
+        "false_reject": 10,
+        "false_accept": 10
+      }
+    },
+    "by_type": {
+      "contamination": {
+        "n": 3,
+        "cos_detected": 1,
+        "weighted_detected": 0,
+        "vqa_detected": 1,
+        "combined_detected": 1
+      },
+      "event_omission": {
+        "n": 13,
+        "cos_detected": 0,
+        "weighted_detected": 5,
+        "vqa_detected": 7,
+        "combined_detected": 9
+      },
+      "identity_drift": {
+        "n": 7,
+        "cos_detected": 0,
+        "weighted_detected": 1,
+        "vqa_detected": 6,
+        "combined_detected": 6
+      },
+      "reversed_action": {
+        "n": 1,
+        "cos_detected": 0,
+        "weighted_detected": 0,
+        "vqa_detected": 0,
+        "combined_detected": 0
+      }
+    },
+    "unclear_n": 3,
+    "mean_diff_met": -1.4512,
+    "mean_diff_unmet": -3.707,
+    "cos_mean": 0.7044,
+    "rows": [
+      {
+        "id": "ccjj1a",
+        "story": "ccjj",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -5.5882,
+        "cos": 0.7521,
+        "cos_pass": true,
+        "S": 0.821,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj1a",
+        "story": "ccjj",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -5.4011,
+        "cos": 0.6786,
+        "cos_pass": true,
+        "S": 0.8,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj1b",
+        "story": "ccjj",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "object_ownership",
+        "gold": 1,
+        "diff": -4.9822,
+        "cos": 0.7521,
+        "cos_pass": true,
+        "S": 0.821,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj1b",
+        "story": "ccjj",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "object_ownership",
+        "gold": 1,
+        "diff": -4.3797,
+        "cos": 0.6786,
+        "cos_pass": true,
+        "S": 0.8,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj1c",
+        "story": "ccjj",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -5.2075,
+        "cos": 0.7521,
+        "cos_pass": true,
+        "S": 0.821,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj1c",
+        "story": "ccjj",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -4.3416,
+        "cos": 0.6786,
+        "cos_pass": true,
+        "S": 0.8,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj2a",
+        "story": "ccjj",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -12.6864,
+        "cos": 0.726,
+        "cos_pass": true,
+        "S": 0.804,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj2a",
+        "story": "ccjj",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -12.0331,
+        "cos": 0.7107,
+        "cos_pass": true,
+        "S": 0.656,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj2b",
+        "story": "ccjj",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -3.9735,
+        "cos": 0.726,
+        "cos_pass": true,
+        "S": 0.804,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj2b",
+        "story": "ccjj",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -1.5552,
+        "cos": 0.7107,
+        "cos_pass": true,
+        "S": 0.656,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj2c",
+        "story": "ccjj",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -3.3113,
+        "cos": 0.726,
+        "cos_pass": true,
+        "S": 0.804,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj2c",
+        "story": "ccjj",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -3.8604,
+        "cos": 0.7107,
+        "cos_pass": true,
+        "S": 0.656,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj3a",
+        "story": "ccjj",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -1.3067,
+        "cos": 0.7457,
+        "cos_pass": true,
+        "S": 0.77,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj3a",
+        "story": "ccjj",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -3.1455,
+        "cos": 0.7002,
+        "cos_pass": true,
+        "S": 0.633,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj3b",
+        "story": "ccjj",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "object_ownership",
+        "gold": 0,
+        "diff": -3.0633,
+        "cos": 0.7457,
+        "cos_pass": true,
+        "S": 0.77,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj3b",
+        "story": "ccjj",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "object_ownership",
+        "gold": 0,
+        "diff": -7.3253,
+        "cos": 0.7002,
+        "cos_pass": true,
+        "S": 0.633,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj3c",
+        "story": "ccjj",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -0.7091,
+        "cos": 0.7457,
+        "cos_pass": true,
+        "S": 0.77,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj3c",
+        "story": "ccjj",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -1.5179,
+        "cos": 0.7002,
+        "cos_pass": true,
+        "S": 0.633,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj4a",
+        "story": "ccjj",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -5.1274,
+        "cos": 0.6803,
+        "cos_pass": true,
+        "S": 0.768,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj4a",
+        "story": "ccjj",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -3.1409,
+        "cos": 0.6814,
+        "cos_pass": true,
+        "S": 0.771,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj4b",
+        "story": "ccjj",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "reversed_action",
+        "gold": 0,
+        "diff": 5.157,
+        "cos": 0.6803,
+        "cos_pass": true,
+        "S": 0.768,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj4b",
+        "story": "ccjj",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "reversed_action",
+        "gold": 0,
+        "diff": 1.6215,
+        "cos": 0.6814,
+        "cos_pass": true,
+        "S": 0.771,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj4c",
+        "story": "ccjj",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -3.7746,
+        "cos": 0.6803,
+        "cos_pass": true,
+        "S": 0.768,
+        "weighted_pass": true
+      },
+      {
+        "id": "ccjj4c",
+        "story": "ccjj",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -2.0332,
+        "cos": 0.6814,
+        "cos_pass": true,
+        "S": 0.771,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs1a",
+        "story": "chensheng",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -9.3004,
+        "cos": 0.7355,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs1a",
+        "story": "chensheng",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": 0.2899,
+        "cos": 0.6952,
+        "cos_pass": true,
+        "S": 0.742,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs1b",
+        "story": "chensheng",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -5.1298,
+        "cos": 0.7355,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs1b",
+        "story": "chensheng",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -2.5855,
+        "cos": 0.6952,
+        "cos_pass": true,
+        "S": 0.742,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs1c",
+        "story": "chensheng",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 0,
+        "diff": -6.3435,
+        "cos": 0.7355,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs1c",
+        "story": "chensheng",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -4.0103,
+        "cos": 0.6952,
+        "cos_pass": true,
+        "S": 0.742,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs2a",
+        "story": "chensheng",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -2.3823,
+        "cos": 0.7623,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs2a",
+        "story": "chensheng",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -0.3309,
+        "cos": 0.6028,
+        "cos_pass": true,
+        "S": 0.812,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs2b",
+        "story": "chensheng",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -11.3766,
+        "cos": 0.7623,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs2b",
+        "story": "chensheng",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -9.249,
+        "cos": 0.6028,
+        "cos_pass": true,
+        "S": 0.812,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs2c",
+        "story": "chensheng",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "object_ownership",
+        "gold": 0,
+        "diff": -12.979,
+        "cos": 0.7623,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs2c",
+        "story": "chensheng",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "object_ownership",
+        "gold": 0,
+        "diff": -9.29,
+        "cos": 0.6028,
+        "cos_pass": true,
+        "S": 0.812,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs3a",
+        "story": "chensheng",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -6.764,
+        "cos": 0.6775,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs3a",
+        "story": "chensheng",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -5.1192,
+        "cos": 0.5355,
+        "cos_pass": false,
+        "S": 0.78,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs3b",
+        "story": "chensheng",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 0,
+        "diff": -7.1368,
+        "cos": 0.6775,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs3b",
+        "story": "chensheng",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 0,
+        "diff": -4.0341,
+        "cos": 0.5355,
+        "cos_pass": false,
+        "S": 0.78,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs3c",
+        "story": "chensheng",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -2.7064,
+        "cos": 0.6775,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs3c",
+        "story": "chensheng",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": 2.2477,
+        "cos": 0.5355,
+        "cos_pass": false,
+        "S": 0.78,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs4a",
+        "story": "chensheng",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -0.4398,
+        "cos": 0.7581,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs4a",
+        "story": "chensheng",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -2.3188,
+        "cos": 0.7247,
+        "cos_pass": true,
+        "S": 0.848,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs4b",
+        "story": "chensheng",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -3.4398,
+        "cos": 0.7581,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs4b",
+        "story": "chensheng",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -3.6197,
+        "cos": 0.7247,
+        "cos_pass": true,
+        "S": 0.848,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs4c",
+        "story": "chensheng",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -4.6448,
+        "cos": 0.7581,
+        "cos_pass": true,
+        "S": 0.649,
+        "weighted_pass": true
+      },
+      {
+        "id": "cs4c",
+        "story": "chensheng",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -4.2221,
+        "cos": 0.7247,
+        "cos_pass": true,
+        "S": 0.848,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy1a",
+        "story": "dayu",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -10.0755,
+        "cos": 0.7584,
+        "cos_pass": true,
+        "S": 0.789,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy1a",
+        "story": "dayu",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -10.225,
+        "cos": 0.545,
+        "cos_pass": false,
+        "S": 0.712,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy1b",
+        "story": "dayu",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -0.8271,
+        "cos": 0.7584,
+        "cos_pass": true,
+        "S": 0.789,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy1b",
+        "story": "dayu",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": 1.216,
+        "cos": 0.545,
+        "cos_pass": false,
+        "S": 0.712,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy1c",
+        "story": "dayu",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "contamination",
+        "gold": 1,
+        "diff": -1.2217,
+        "cos": 0.7584,
+        "cos_pass": true,
+        "S": 0.789,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy1c",
+        "story": "dayu",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "contamination",
+        "gold": 1,
+        "diff": -1.4467,
+        "cos": 0.545,
+        "cos_pass": false,
+        "S": 0.712,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy2a",
+        "story": "dayu",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": 0.9391,
+        "cos": 0.7132,
+        "cos_pass": true,
+        "S": 0.834,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy2a",
+        "story": "dayu",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": 0.3531,
+        "cos": 0.6413,
+        "cos_pass": true,
+        "S": 0.747,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy2b",
+        "story": "dayu",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -0.5565,
+        "cos": 0.7132,
+        "cos_pass": true,
+        "S": 0.834,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy2b",
+        "story": "dayu",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -0.121,
+        "cos": 0.6413,
+        "cos_pass": true,
+        "S": 0.747,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy2c",
+        "story": "dayu",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -1.0651,
+        "cos": 0.7132,
+        "cos_pass": true,
+        "S": 0.834,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy2c",
+        "story": "dayu",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -1.5002,
+        "cos": 0.6413,
+        "cos_pass": true,
+        "S": 0.747,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy3a",
+        "story": "dayu",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -1.7572,
+        "cos": 0.793,
+        "cos_pass": true,
+        "S": 0.802,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy3a",
+        "story": "dayu",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": 1.2415,
+        "cos": 0.7971,
+        "cos_pass": true,
+        "S": 0.754,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy3b",
+        "story": "dayu",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "reversed_action",
+        "gold": 0,
+        "diff": -5.1318,
+        "cos": 0.793,
+        "cos_pass": true,
+        "S": 0.802,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy3b",
+        "story": "dayu",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "reversed_action",
+        "gold": 1,
+        "diff": 1.3983,
+        "cos": 0.7971,
+        "cos_pass": true,
+        "S": 0.754,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy3c",
+        "story": "dayu",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -2.9229,
+        "cos": 0.793,
+        "cos_pass": true,
+        "S": 0.802,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy3c",
+        "story": "dayu",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -1.5347,
+        "cos": 0.7971,
+        "cos_pass": true,
+        "S": 0.754,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy4a",
+        "story": "dayu",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": 4.6293,
+        "cos": 0.7272,
+        "cos_pass": true,
+        "S": 0.765,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy4a",
+        "story": "dayu",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": 3.6355,
+        "cos": 0.6605,
+        "cos_pass": true,
+        "S": 0.723,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy4b",
+        "story": "dayu",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": 0.5993,
+        "cos": 0.7272,
+        "cos_pass": true,
+        "S": 0.765,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy4b",
+        "story": "dayu",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -2.4344,
+        "cos": 0.6605,
+        "cos_pass": true,
+        "S": 0.723,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy4c",
+        "story": "dayu",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": 7.4339,
+        "cos": 0.7272,
+        "cos_pass": true,
+        "S": 0.765,
+        "weighted_pass": true
+      },
+      {
+        "id": "dy4c",
+        "story": "dayu",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": 7.7835,
+        "cos": 0.6605,
+        "cos_pass": true,
+        "S": 0.723,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw1a",
+        "story": "nvwa",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -4.8357,
+        "cos": 0.8119,
+        "cos_pass": true,
+        "S": 0.779,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw1a",
+        "story": "nvwa",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -1.5527,
+        "cos": 0.6423,
+        "cos_pass": true,
+        "S": 0.716,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw1b",
+        "story": "nvwa",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -5.4027,
+        "cos": 0.8119,
+        "cos_pass": true,
+        "S": 0.779,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw1b",
+        "story": "nvwa",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -5.8306,
+        "cos": 0.6423,
+        "cos_pass": true,
+        "S": 0.716,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw1c",
+        "story": "nvwa",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 0,
+        "diff": -3.3848,
+        "cos": 0.8119,
+        "cos_pass": true,
+        "S": 0.779,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw1c",
+        "story": "nvwa",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 0,
+        "diff": -1.0147,
+        "cos": 0.6423,
+        "cos_pass": true,
+        "S": 0.716,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw2a",
+        "story": "nvwa",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "object_ownership",
+        "gold": 1,
+        "diff": -5.862,
+        "cos": 0.7341,
+        "cos_pass": true,
+        "S": 0.757,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw2a",
+        "story": "nvwa",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "object_ownership",
+        "gold": 1,
+        "diff": -4.883,
+        "cos": 0.5546,
+        "cos_pass": false,
+        "S": 0.62,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw2b",
+        "story": "nvwa",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": 1.1509,
+        "cos": 0.7341,
+        "cos_pass": true,
+        "S": 0.757,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw2b",
+        "story": "nvwa",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": 2.4338,
+        "cos": 0.5546,
+        "cos_pass": false,
+        "S": 0.62,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw2c",
+        "story": "nvwa",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "contamination",
+        "gold": 0,
+        "diff": -7.9943,
+        "cos": 0.7341,
+        "cos_pass": true,
+        "S": 0.757,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw2c",
+        "story": "nvwa",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "contamination",
+        "gold": 0,
+        "diff": -0.317,
+        "cos": 0.5546,
+        "cos_pass": false,
+        "S": 0.62,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw3a",
+        "story": "nvwa",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -3.6563,
+        "cos": 0.752,
+        "cos_pass": true,
+        "S": 0.748,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw3a",
+        "story": "nvwa",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -2.203,
+        "cos": 0.671,
+        "cos_pass": true,
+        "S": 0.751,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw3b",
+        "story": "nvwa",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -8.9528,
+        "cos": 0.752,
+        "cos_pass": true,
+        "S": 0.748,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw3b",
+        "story": "nvwa",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -9.1211,
+        "cos": 0.671,
+        "cos_pass": true,
+        "S": 0.751,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw3c",
+        "story": "nvwa",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 0,
+        "diff": -6.8176,
+        "cos": 0.752,
+        "cos_pass": true,
+        "S": 0.748,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw3c",
+        "story": "nvwa",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 0,
+        "diff": -7.2024,
+        "cos": 0.671,
+        "cos_pass": true,
+        "S": 0.751,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw4a",
+        "story": "nvwa",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -9.7888,
+        "cos": 0.701,
+        "cos_pass": true,
+        "S": 0.786,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw4a",
+        "story": "nvwa",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -4.9223,
+        "cos": 0.6708,
+        "cos_pass": true,
+        "S": 0.772,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw4b",
+        "story": "nvwa",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -0.7748,
+        "cos": 0.701,
+        "cos_pass": true,
+        "S": 0.786,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw4b",
+        "story": "nvwa",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": 4.0775,
+        "cos": 0.6708,
+        "cos_pass": true,
+        "S": 0.772,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw4c",
+        "story": "nvwa",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 0,
+        "diff": -12.1457,
+        "cos": 0.701,
+        "cos_pass": true,
+        "S": 0.786,
+        "weighted_pass": true
+      },
+      {
+        "id": "nw4c",
+        "story": "nvwa",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 0,
+        "diff": -6.0764,
+        "cos": 0.6708,
+        "cos_pass": true,
+        "S": 0.772,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh1a",
+        "story": "xhgm",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -3.1523,
+        "cos": 0.7032,
+        "cos_pass": true,
+        "S": 0.559,
+        "weighted_pass": false
+      },
+      {
+        "id": "xh1a",
+        "story": "xhgm",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": 4.8279,
+        "cos": 0.7321,
+        "cos_pass": true,
+        "S": 0.6848,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh1b",
+        "story": "xhgm",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 0,
+        "diff": -4.4047,
+        "cos": 0.7032,
+        "cos_pass": true,
+        "S": 0.559,
+        "weighted_pass": false
+      },
+      {
+        "id": "xh1b",
+        "story": "xhgm",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -3.7809,
+        "cos": 0.7321,
+        "cos_pass": true,
+        "S": 0.6848,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh1c",
+        "story": "xhgm",
+        "shot": 1,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -6.7858,
+        "cos": 0.7032,
+        "cos_pass": true,
+        "S": 0.559,
+        "weighted_pass": false
+      },
+      {
+        "id": "xh1c",
+        "story": "xhgm",
+        "shot": 1,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -5.619,
+        "cos": 0.7321,
+        "cos_pass": true,
+        "S": 0.6848,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh2a",
+        "story": "xhgm",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -5.7184,
+        "cos": 0.7117,
+        "cos_pass": true,
+        "S": 0.56,
+        "weighted_pass": false
+      },
+      {
+        "id": "xh2a",
+        "story": "xhgm",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -3.5342,
+        "cos": 0.7838,
+        "cos_pass": true,
+        "S": 0.6803,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh2b",
+        "story": "xhgm",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -5.8714,
+        "cos": 0.7117,
+        "cos_pass": true,
+        "S": 0.56,
+        "weighted_pass": false
+      },
+      {
+        "id": "xh2b",
+        "story": "xhgm",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -2.812,
+        "cos": 0.7838,
+        "cos_pass": true,
+        "S": 0.6803,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh2c",
+        "story": "xhgm",
+        "shot": 2,
+        "style": "raw",
+        "error_type": "contamination",
+        "gold": 1,
+        "diff": 0.5902,
+        "cos": 0.7117,
+        "cos_pass": true,
+        "S": 0.56,
+        "weighted_pass": false
+      },
+      {
+        "id": "xh2c",
+        "story": "xhgm",
+        "shot": 2,
+        "style": "comic",
+        "error_type": "contamination",
+        "gold": 0,
+        "diff": -0.3422,
+        "cos": 0.7838,
+        "cos_pass": true,
+        "S": 0.6803,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh3a",
+        "story": "xhgm",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": -0.0817,
+        "cos": 0.7592,
+        "cos_pass": true,
+        "S": 0.6,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh3a",
+        "story": "xhgm",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": 3.0425,
+        "cos": 0.8213,
+        "cos_pass": true,
+        "S": 0.7707,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh3b",
+        "story": "xhgm",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": 1.9791,
+        "cos": 0.7592,
+        "cos_pass": true,
+        "S": 0.6,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh3b",
+        "story": "xhgm",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": 5.3466,
+        "cos": 0.8213,
+        "cos_pass": true,
+        "S": 0.7707,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh3c",
+        "story": "xhgm",
+        "shot": 3,
+        "style": "raw",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -2.3959,
+        "cos": 0.7592,
+        "cos_pass": true,
+        "S": 0.6,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh3c",
+        "story": "xhgm",
+        "shot": 3,
+        "style": "comic",
+        "error_type": "identity_drift",
+        "gold": 1,
+        "diff": -0.5881,
+        "cos": 0.8213,
+        "cos_pass": true,
+        "S": 0.7707,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh4a",
+        "story": "xhgm",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -0.7598,
+        "cos": 0.6586,
+        "cos_pass": true,
+        "S": 0.553,
+        "weighted_pass": false
+      },
+      {
+        "id": "xh4a",
+        "story": "xhgm",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 1,
+        "diff": 1.7239,
+        "cos": 0.6649,
+        "cos_pass": true,
+        "S": 0.782,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh4b",
+        "story": "xhgm",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": -0.9509,
+        "cos": 0.6586,
+        "cos_pass": true,
+        "S": 0.553,
+        "weighted_pass": false
+      },
+      {
+        "id": "xh4b",
+        "story": "xhgm",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "event_omission",
+        "gold": 0,
+        "diff": 1.9277,
+        "cos": 0.6649,
+        "cos_pass": true,
+        "S": 0.782,
+        "weighted_pass": true
+      },
+      {
+        "id": "xh4c",
+        "story": "xhgm",
+        "shot": 4,
+        "style": "raw",
+        "error_type": "reversed_action",
+        "gold": 1,
+        "diff": 5.1105,
+        "cos": 0.6586,
+        "cos_pass": true,
+        "S": 0.553,
+        "weighted_pass": false
+      },
+      {
+        "id": "xh4c",
+        "story": "xhgm",
+        "shot": 4,
+        "style": "comic",
+        "error_type": "reversed_action",
+        "gold": 0,
+        "diff": 3.5281,
+        "cos": 0.6649,
+        "cos_pass": true,
+        "S": 0.782,
+        "weighted_pass": true
+      }
+    ]
+  }
+}

@@ -240,10 +240,11 @@ class RenderAgent(BaseAgent):
         (outdir / "shots").mkdir(parents=True, exist_ok=True)
 
     def build_prompt(self, s: Shot) -> str:
-        """情节优先：视觉事件句 → 风格串 → 角色锚点 → 镜头语言。
+        """情节优先：事件句 + 完整分镜情节 → 风格串 → 角色锚点 → 极简镜头条件。
 
-        事件句放最前，让生成器和 CLIP 先读到"这一镜发生了什么"；
-        风格串紧随其后，避免垫底被 77-token 截断吃掉。
+        事件句（英文，CLIP 友好）在最前，紧跟这一镜的完整原文情节，让生成器
+        读到"这一镜发生了什么"的全部细节；风格串紧随其后，避免被 77-token
+        截断吃掉。镜头条件只保留 Setting 与 Mood，删去景别/运镜/构图/光照。
         """
         bb = self.bb
         cast = []
@@ -253,8 +254,11 @@ class RenderAgent(BaseAgent):
                 continue
             # 只取身份/服饰/面部三段，避免整段角色卡把情节挤到后面
             cast.append(", ".join(c.appearance.split(",")[:3]))
-        # 事件句优先，回退到原文情节串（兼容旧 storyboard.json）
-        plot = s.event_caption or s.action
+        # 事件句 + 完整原文情节：两者都在，事件句打头保证 CLIP 先读到核心事件
+        bits = [s.event_caption] if s.event_caption else []
+        if s.action and s.action not in bits:
+            bits.append(s.action)
+        plot = ". ".join(bits)
         # 前缀跟随风格：动漫预设不再说 "Cinematic film still"，避免把风格拽回真人电影
         lead = {
             "comic": "Anime textbook illustration depicting: ",
@@ -266,8 +270,6 @@ class RenderAgent(BaseAgent):
             bb.global_style,
             ("On screen: " + "; ".join(cast)) if cast else "",
             "Setting: " + s.scene_hint,
-            "Shot: %s, %s, %s" % (s.shot_size, s.camera, s.composition),
-            s.lighting,
             "Mood: " + s.emotion,
         ]
         return ". ".join(p for p in parts if p)

@@ -1,0 +1,162 @@
+\relax 
+\newlabel{fig:front}{{1}{1}{}{figure.1}{}}
+\citation{lin2024}
+\citation{huang2023t2icompbench}
+\citation{cho2023dsg}
+\citation{zhou2024}
+\citation{ruiz2023dreambooth}
+\citation{ho2020ddpm}
+\citation{rombach2022ldm}
+\citation{saharia2022imagen}
+\citation{goodfellow2014gan}
+\citation{kingma2013vae}
+\citation{li2019storygan}
+\citation{zhou2024}
+\citation{hessel2021clipscore}
+\citation{radford2021learning}
+\citation{lin2024}
+\citation{cho2023dsg}
+\citation{huang2023t2icompbench}
+\citation{kirstain2023pickapic}
+\citation{xu2023imagereward}
+\citation{li2022blip}
+\citation{sharma2018conceptual}
+\citation{liu2023llava}
+\citation{kirillov2023sam}
+\citation{hu2023tifa}
+\citation{radford2021learning}
+\citation{hessel2021clipscore}
+\citation{caron2021dino}
+\citation{oquab2023dinov2}
+\citation{ruiz2023dreambooth}
+\citation{zhou2024}
+\citation{ye2023ipadapter}
+\citation{zhang2023adding}
+\citation{rombach2022ldm}
+\citation{ramesh2022dalle2}
+\citation{saharia2022imagen}
+\citation{vaswani2017attention}
+\citation{dosovitskiy2021vit}
+\citation{li2019storygan}
+\citation{zhang2018stackgan}
+\citation{isola2017pix2pix}
+\citation{zhu2017cyclegan}
+\citation{zhou2024}
+\citation{wu2023autogen}
+\citation{hong2024metagpt}
+\citation{yao2023react}
+\citation{li2023camel}
+\citation{shinn2024reflexion}
+\citation{madaan2023selfrefine}
+\citation{park2023generative}
+\citation{lewis2020retrieval}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{2}{}\protected@file@percent }
+\newlabel{sec:intro}{{1}{2}{Introduction}{section.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Contributions.}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Related Work}{2}{}\protected@file@percent }
+\newlabel{sec:related}{{2}{2}{Related Work}{section.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{Text-to-image faithfulness.}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Embedding-based consistency.}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Story visualization and agents.}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}System Architecture}{2}{}\protected@file@percent }
+\newlabel{sec:arch}{{3}{2}{System Architecture}{section.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Preprocessing and shot planning}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Generation and repair}{2}{}\protected@file@percent }
+\citation{shinn2024reflexion}
+\citation{madaan2023selfrefine}
+\citation{hessel2021clipscore}
+\citation{radford2021learning}
+\citation{caron2021dino}
+\citation{oquab2023dinov2}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Five-agent pipeline with a shared blackboard. The reviewer can send a shot back to the renderer; all stages read from and write to the blackboard.}}{3}{}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:arch}{{2}{3}{System Architecture}{figure.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Blackboard and auditability}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Evaluation Methodology}{3}{}\protected@file@percent }
+\newlabel{sec:eval}{{4}{3}{Evaluation Methodology}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Weighted reviewer}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}CLIPScore: standard scaling}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}DINOv2 cross-shot consistency}{3}{}\protected@file@percent }
+\citation{kirstain2023pickapic}
+\citation{xu2023imagereward}
+\citation{cohen1960kappa}
+\citation{landis1977kappa}
+\citation{hu2023tifa}
+\citation{lin2024}
+\citation{cho2023dsg}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}Aesthetics and VLM proxy}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.5}Scoring pipeline}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Experimental Framework}{4}{}\protected@file@percent }
+\newlabel{sec:exp}{{5}{4}{Experimental Framework}{section.5}{}}
+\@writefile{toc}{\contentsline {paragraph}{Setup.}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Representative generated storyboards}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Ten evaluated runs}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Source-grounded annotation and evaluator comparison}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{P0-1: annotation set.}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{P0-2: three evaluators on the same frames.}{4}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Scoring pipeline. CLIP text and image embeddings are cosine-similar and rescaled by $2.5$; DINOv2 features yield pairwise cross-shot similarities; aesthetics and the VLM proxy are computed from image statistics and rule checks. The four components feed the weighted reviewer.}}{5}{}\protected@file@percent }
+\newlabel{fig:scoreflow}{{3}{5}{Scoring pipeline}{figure.3}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Ten saved runs: five stories under the era-derived style and the comic preset. Values are run-level means over four shots; \emph  {Pass} counts shots meeting all component thresholds. All ten runs record a complete per-shot evaluation table.}}{5}{}\protected@file@percent }
+\newlabel{tab:runs}{{1}{5}{Ten evaluated runs}{table.1}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces P0-1 inter-channel agreement on source-grounded checklist items. A = manual source reading; B = deterministic keyword rule. Agreement is 47/60; $\kappa =0.306$.}}{5}{}\protected@file@percent }
+\newlabel{tab:ann}{{2}{5}{P0-1: annotation set.}{table.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces P0-2 held-out error detection (positive = source requirement unmet). FA = false accept (missed violation); FR = false reject. CLIPScore is computed exactly as in the reviewer ($\mathrm  {clamp}(2.5\cos ,0,1)$); it clears 0.60 on 111/120 frames and therefore rejects only 2 of 24 unmet requirements. A full per-error-type decomposition is reported in the supplementary notes.}}{5}{}\protected@file@percent }
+\newlabel{tab:eval3}{{3}{5}{P0-2: three evaluators on the same frames.}{table.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Metric regimes and what they reveal}{5}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Detected / total unmet requirements by error type on the held-out split. Contamination = an event imported from a different story (e.g., the N\"{u}wa sky-repair appearing in the Dayu flood story).}}{6}{}\protected@file@percent }
+\newlabel{tab:eval3b}{{4}{6}{P0-2: three evaluators on the same frames.}{table.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}A controlled check on the similarity ceiling}{6}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Diagnostic CLIPScore comparisons (standard $2.5\times $ scaling) on the same twelve saved frames. The scorer responds to generic visual content, not to the intended story event; post-processing and seed sampling cannot lift the score out of a narrow 0.59--0.76 band.}}{6}{}\protected@file@percent }
+\newlabel{tab:diag}{{5}{6}{A controlled check on the similarity ceiling}{table.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Qualitative Failure Analysis}{6}{}\protected@file@percent }
+\newlabel{sec:qual}{{6}{6}{Qualitative Failure Analysis}{section.6}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Recurring gap between generated image and source event; observations from the saved contact sheets, not automated labels.}}{6}{}\protected@file@percent }
+\newlabel{tab:fail}{{6}{6}{Qualitative Failure Analysis}{table.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}Implementation Details}{7}{}\protected@file@percent }
+\newlabel{sec:impl}{{7}{7}{Implementation Details}{section.7}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {8}Discussion and Limitations}{7}{}\protected@file@percent }
+\newlabel{sec:limit}{{8}{7}{Discussion and Limitations}{section.8}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {9}Conclusion}{7}{}\protected@file@percent }
+\newlabel{sec:concl}{{9}{7}{Conclusion}{section.9}{}}
+\bibstyle{plain}
+\bibcite{lin2024}{1}
+\bibcite{zhou2024}{2}
+\bibcite{hessel2021clipscore}{3}
+\bibcite{hu2023tifa}{4}
+\bibcite{radford2021learning}{5}
+\bibcite{oquab2023dinov2}{6}
+\bibcite{ho2020ddpm}{7}
+\bibcite{rombach2022ldm}{8}
+\bibcite{saharia2022imagen}{9}
+\bibcite{ruiz2023dreambooth}{10}
+\bibcite{huang2023t2icompbench}{11}
+\bibcite{cho2023dsg}{12}
+\bibcite{kirstain2023pickapic}{13}
+\bibcite{xu2023imagereward}{14}
+\bibcite{caron2021dino}{15}
+\bibcite{li2019storygan}{16}
+\bibcite{wu2023autogen}{17}
+\bibcite{hong2024metagpt}{18}
+\bibcite{shinn2024reflexion}{19}
+\bibcite{madaan2023selfrefine}{20}
+\bibcite{cohen1960kappa}{21}
+\bibcite{landis1977kappa}{22}
+\bibcite{goodfellow2014gan}{23}
+\bibcite{kingma2013vae}{24}
+\bibcite{vaswani2017attention}{25}
+\bibcite{dosovitskiy2021vit}{26}
+\bibcite{ramesh2022dalle2}{27}
+\bibcite{kirillov2023sam}{28}
+\bibcite{li2022blip}{29}
+\bibcite{liu2023llava}{30}
+\bibcite{zhang2018stackgan}{31}
+\bibcite{isola2017pix2pix}{32}
+\bibcite{zhu2017cyclegan}{33}
+\bibcite{zhang2023adding}{34}
+\bibcite{ye2023ipadapter}{35}
+\bibcite{lewis2020retrieval}{36}
+\bibcite{yao2023react}{37}
+\bibcite{li2023camel}{38}
+\bibcite{park2023generative}{39}
+\bibcite{sharma2018conceptual}{40}
+\gdef \@abspage@last{8}

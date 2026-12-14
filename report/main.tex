@@ -1,0 +1,504 @@
+% !TeX program = pdflatex
+% StoryBoard Agent — course/project report, ACL-style two columns.
+% Self-contained: no external .sty / .cls required (MikTeX basic packages only).
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{xspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{fancyhdr}
+\usepackage{times}
+\usepackage{float}
+\usepackage{placeins}
+% Uniform, fixed heading spacing (IEEE/DINO style): no stretch glue, so the
+% gap above a heading is identical whether it follows text or a table.
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.8em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+
+% ---------- page geometry (ACL-ish) ----------
+\usepackage[top=0.85in,bottom=0.9in,left=0.85in,right=0.85in,columnsep=0.3in]{geometry}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small StoryBoard Agent: Evaluation-Driven Multi-Agent Story Visualization}
+\fancyhead[R]{\small Project Report}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---------- helpers ----------
+\newcommand{\method}{\textsc{StoryBoard Agent}\xspace}
+\newcommand{\Tabincell}[2]{\begin{tabular}{@{}#1@{}}#2\end{tabular}}
+
+\title{\textbf{StoryBoard Agent: Evaluation-Driven Multi-Agent\\
+Story Visualization with Source-Grounded Scoring}}
+
+\author{
+\textbf{Cheng Yu Hin} \; \textbf{Wen Chengqi} \; \textbf{Lu Sen} \\
+\textbf{Ng Sze Yuk} \; \textbf{Zhang Muqun} \; \textbf{Li Yifei} \\
+{Project Team 2, The University of Hong Kong} \\
+{\url{https://github.com/lusen2000/StoryAgent}}
+}
+
+\date{}
+
+\begin{document}
+% Full-width front-page block: title, four 1x4 story strips, then abstract.
+\makeatletter
+\twocolumn[{%
+\begin{@twocolumnfalse}
+\@maketitle
+\vspace{-2pt}
+\refstepcounter{figure}
+\begin{center}
+\includegraphics[width=0.88\textwidth]{figures/row_ccjj_raw.png}\\[1pt]
+{\footnotesize\textbf{(a) Boats through the Fog} --- before style customization}\\[4pt]
+\includegraphics[width=0.88\textwidth]{figures/row_ccjj_comic.png}\\[1pt]
+{\footnotesize\textbf{(b) Boats through the Fog} --- comic style preset}\\[4pt]
+\includegraphics[width=0.88\textwidth]{figures/row_chensheng_raw.png}\\[1pt]
+{\footnotesize\textbf{(c) Chen Sheng's Uprising} --- before style customization}\\[4pt]
+\includegraphics[width=0.88\textwidth]{figures/row_chensheng_comic.png}\\[1pt]
+{\footnotesize\textbf{(d) Chen Sheng's Uprising} --- comic style preset}\\[2pt]
+{\footnotesize\textbf{Figure \thefigure:} Four storyboards, one story per two rows, each row a 1$\times$4 strip of the generated shot frames. The same two stories are shown before and after style customization; the comparison isolates the effect of the comic preset on presentation.}\label{fig:front}
+\end{center}
+\vspace{4pt}
+\begin{abstract}
+We present \method, which converts an arbitrary short story into a 4--8 shot storyboard through five cooperating agents that share an auditable \emph{blackboard} recording every decision. Our focus is evaluation: can automated scores detect a departure from the source and trigger a useful correction? We combine a weighted reviewer with a real CLIP ViT-B/32 text--image score (standard $2.5\times$ CLIPScore scaling), a DINOv2 cross-shot consistency score, heuristic aesthetics, and a rule-based VLM proxy, and report the architecture, scoring formulas, and experiments on five stories and ten runs. The four scores are complementary: CLIP agreement stays low and nearly unchanged across stories, DINOv2 tracks cross-shot subject stability and varies sharply, and the VLM proxy is high but coarse. On a source-grounded checklist, adding event questions raises held-out error-detection F1 from $0.364$ to $0.615$, arguing for layered, source-grounded evaluation over any single similarity score.
+\end{abstract}
+\vspace{4pt}
+\end{@twocolumnfalse}
+}]
+\makeatother
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+
+Given a story such as \emph{``Lin hands Zhou a blue umbrella. Zhou walks home carrying it,''} a storyboard generator can produce two superficially plausible failures. In the first shot, both characters and the blue umbrella appear, but the handoff direction is reversed. In the next shot, Lin leaves with the umbrella instead of Zhou. The first is a \textbf{scene accuracy} error: who does what to whom. The second is a \textbf{narrative coherence} error: whether the consequence of an event carries forward. Both are hard to measure with image--text similarity alone, which is known to be weak on prompts with multiple objects, attributes, and relations~\cite{lin2024,huang2023t2icompbench,cho2023dsg}, and subject identity is hard to preserve across generations~\cite{zhou2024,ruiz2023dreambooth}. Modern text-to-image generation rests on diffusion models~\cite{ho2020ddpm,rombach2022ldm,saharia2022imagen}, which follow earlier generative approaches based on adversarial training~\cite{goodfellow2014gan} and latent variables~\cite{kingma2013vae}; yet producing a coherent \emph{sequence} of frames that carries an event forward remains difficult~\cite{li2019storygan,zhou2024}.
+
+Our system, \method, addresses this setting with a five-agent pipeline and a shared blackboard. The \emph{research question} is not merely whether images can be generated, but whether an evaluator can (i) detect a mismatch against the source and (ii) close the loop by requesting a useful correction. The prototype is deliberately runnable in a minimal configuration---rule parsing, a PIL-based offline renderer, and proxy metrics---requiring only NumPy and Pillow, while also supporting a real Z-Image-Turbo backend and real CLIP/DINOv2 weights when available.
+
+\paragraph{Contributions.} (1) A general, non story-specific preprocessing pipeline that extracts characters, settings, and \emph{visual event captions} from arbitrary text, with an optional LLM mode. (2) An auditable five-agent blackboard architecture that records every intermediate decision. (3) A layered evaluation stack combining weighted scoring, CLIPScore, DINOv2 consistency, and a rule-based VLM proxy, with explicit scoring modes instead of silently mixing proxy and real numbers. (4) An experimental framework and an honest analysis of why CLIPScore stays within a narrow band on source-grounded storyboards.
+
+% ============================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Text-to-image faithfulness.} CLIPScore~\cite{hessel2021clipscore,radford2021learning} defines a text--image similarity as $2.5\cdot\max(0,\cos(f_I,f_T))$, a rescaling of the CLIP embedding cosine to a range comparable to human ratings. Its known weakness on compositional prompts has motivated VQA-based scoring~\cite{lin2024}, structured scene graphs~\cite{cho2023dsg}, and dedicated benchmarks~\cite{huang2023t2icompbench}, as well as preference-based rewards learned from human comparisons~\cite{kirstain2023pickapic,xu2023imagereward}. Vision--language pretraining~\cite{li2022blip,sharma2018conceptual} and large multimodal models~\cite{liu2023llava,kirillov2023sam} provide richer image understanding that similarity scores alone lack. TIFA~\cite{hu2023tifa} evaluates faithfulness with source-based visual question answering rather than a single similarity number, which better exposes relation errors such as a reversed handoff.
+
+\paragraph{Embedding-based consistency.} CLIP~\cite{radford2021learning,hessel2021clipscore} provides joint image--text embeddings; self-supervised visual features such as DINO~\cite{caron2021dino} and DINOv2~\cite{oquab2023dinov2} are useful for measuring whether the same subject or palette persists across generated frames. Subject-driven generation methods~\cite{ruiz2023dreambooth,zhou2024} and image-prompt adapters~\cite{ye2023ipadapter,zhang2023adding} attack the same problem at the generation side, building on latent diffusion~\cite{rombach2022ldm} and large-scale text-to-image models~\cite{ramesh2022dalle2,saharia2022imagen}. Visual features in turn rest on transformer backbones~\cite{vaswani2017attention,dosovitskiy2021vit}. We use CLIP for text--image alignment and DINOv2 for cross-shot feature consistency.
+
+\paragraph{Story visualization and agents.} Visual story generation has been studied from sequential GANs~\cite{li2019storygan,zhang2018stackgan} and conditional synthesis~\cite{isola2017pix2pix,zhu2017cyclegan} to consistent diffusion-based storyboards~\cite{zhou2024}. Multi-agent LLM systems use specialized roles and shared memory to decompose complex generation tasks~\cite{wu2023autogen,hong2024metagpt,yao2023react,li2023camel}, with reflection and self-revision loops for iterative improvement~\cite{shinn2024reflexion,madaan2023selfrefine} and simulated social interaction~\cite{park2023generative}. Retrieval-augmented generation~\cite{lewis2020retrieval} offers a complementary way to ground outputs in external source text. Our blackboard follows this pattern but emphasizes provenance: every score, prompt, seed, and repair action is written back so that a reviewer's decision can be reconstructed.
+
+% ============================================================
+\section{System Architecture}
+\label{sec:arch}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw,rounded corners,fill=blue!8,minimum width=2.35cm,minimum height=0.95cm,align=center,font=\footnotesize,inner sep=2pt},
+    bb/.style={draw,rounded corners,fill=orange!12,minimum width=12.2cm,minimum height=0.9cm,align=center,font=\footnotesize,inner sep=2pt},
+    arr/.style={-{Stealth[length=2mm]},thick,gray!70},
+    bwarr/.style={-{Stealth[length=1.8mm]},dashed,thick,gray!60}
+]
+\node[box] (s1) at (0,0) {ScriptAgent\\parse $\to$ beats};
+\node[box] (s2) at (2.6,0) {StoryboardAgent\\beats $\to$ shots};
+\node[box] (s3) at (5.2,0) {RenderAgent\\prompt $\to$ image};
+\node[box] (s4) at (7.8,0) {ReviewerAgent\\score $\to$ repair};
+\node[box] (s5) at (10.4,0) {ConsistencyAgent\\cross-shot check};
+\node[bb] (bb) at (5.2,-1.6) {Shared Blackboard\\story / entities / shots / prompts / seeds / scores / decisions};
+\draw[arr] (s1.east) -- (s2.west);
+\draw[arr] (s2.east) -- (s3.west);
+\draw[arr] (s3.east) -- (s4.west);
+\draw[arr] (s4.east) -- (s5.west);
+\foreach \x in {0,2.6,5.2,7.8,10.4}{
+  \draw[bwarr] (\x,-0.49) -- (\x,-1.18);
+}
+\draw[arr] (s4.west) .. controls (6.9,0.95) and (6.1,0.95) .. (s3.east);
+\node[font=\tiny,color=gray!80] at (6.5,1.02) {redraw / local repair};
+\end{tikzpicture}
+\caption{Five-agent pipeline with a shared blackboard. The reviewer can send a shot back to the renderer; all stages read from and write to the blackboard.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Preprocessing and shot planning}
+The \textbf{ScriptAgent} reads the raw story and writes characters, aliases, appearances, scenes, emotions, global style, and ordered beats to the blackboard. Two modes are supported: a rule-based extractor (default, deterministic) and an optional LLM-structured extractor with fallback. Beat splitting first segments by blank lines, then by sentence-final punctuation, and caps the sequence at eight beats.
+
+The \textbf{StoryboardAgent} groups beats into $n\in[4,8]$ shots, assigns shot size, composition, lighting, and camera motion from keywords, and---critically---derives a short \emph{visual event caption} per shot. The caption is a compressed ``who + verb + concrete object + place'' statement (e.g., \emph{``tilling the fields with a hoe, in the field''}), extracted from a generic action lexicon rather than being hard-coded per story. This field is used as the semantic subject of the generation prompt.
+
+\subsection{Generation and repair}
+The \textbf{RenderAgent} builds prompts in the order
+\begin{quote}\small
+event caption $\;\to\;$ \emph{full source beat} $\;\to\;$ global style $\;\to\;$ character anchor $\;\to\;$ setting / mood .
+\end{quote}
+The event caption leads so the generator sees \emph{what happens} first, followed by the complete Chinese source beat so no concrete detail is discarded. To make room, shot size, camera motion, composition, and lighting are omitted; style and character anchors remain because CLIP tokenizers retain only the first 77 tokens. A concrete prompt for shot 1 of the Chen Sheng story is:
+\begin{quote}\footnotesize\ttfamily
+Anime textbook illustration depicting: tilling the fields with a hoe, in the field.
+[the full Chinese source beat: Chen Sheng, a hired labourer, stops work on the field ridge and tells his companions ``if any of us grows rich, we will not forget one another'']\ldots
+Modern anime textbook illustration style, clean precise lineart, flat cel shading.
+On screen: a young peasant, coarse hemp clothes, tired face. Setting: field ridge.
+\end{quote}
+Style presets are selectable and include \emph{mythic\_ink}, \emph{qin\_rain}, \emph{newsreel\_1911}, \emph{wuxia\_epic}, and \emph{comic} (Japanese anime textbook illustration); leaving it blank derives a style from the story's inferred era. Each preset is a short natural-language descriptor with two parts: a \emph{medium} (ink wash, cel shading, documentary grain) and a \emph{palette/lighting} scheme (cold rain and mud for \emph{qin\_rain}, sepia newsreel for \emph{newsreel\_1911}). The era-derived default is chosen by matching keywords in the source to a small era table---creation myths map to \emph{mythic\_ink}, Qin rebellions to \emph{qin\_rain}, early-republic events to \emph{newsreel\_1911}---so that a new story receives a plausible style without hand tuning. The design goal is presentational consistency, not factual accuracy: a preset fixes how a shot \emph{looks}, while the event caption and source beat decide \emph{what happens}. We therefore treat style as a controllable presentation variable and keep it out of the faithfulness checks. Backends include Z-Image-Turbo (diffusers), a cloud API stub, and a deterministic PIL renderer. The \textbf{ReviewerAgent} evaluates each shot and chooses among \emph{pass}, \emph{local repair} (exposure/contrast/sharpness), and \emph{redraw} (new seed plus reinforced character tokens), a lightweight version of the reflection loop used by language agents~\cite{shinn2024reflexion,madaan2023selfrefine}.
+
+\subsection{Blackboard and auditability}
+The blackboard stores the story text, structured entities, beats, shots, prompts, seeds, render settings, per-shot reviews, and global checks. Each run writes a structured snapshot, a metric report, and a contact sheet. A minimal run requires no network, no GPU, and no model weights; enabling real CLIP/DINOv2 only adds evaluation, not a dependency for generation.
+
+% ============================================================
+\section{Evaluation Methodology}
+\label{sec:eval}
+
+\subsection{Weighted reviewer}
+The reviewer combines four components on a common 0--1 scale:
+\begin{equation}
+S = 0.30\,T + 0.15\,C + 0.25\,A + 0.30\,V ,
+\end{equation}
+where $T$ is prompt--image alignment (CLIPScore), $C$ is character-reference similarity, $A$ is aesthetic quality, and $V$ is a VLM-based check of plot, composition, and image integrity. A shot passes when $S\ge 0.60$ and every applicable component clears its own minimum. When no reference image exists, the DINO weight is redistributed rather than silently scoring zero.
+
+\subsection{CLIPScore: standard scaling}
+For the real CLIP ViT-B/32 model, we compute
+\begin{equation}
+\begin{aligned}
+\cos(q,d)&=\frac{q\cdot d}{\lVert q\rVert\lVert d\rVert},\\
+T&=\mathrm{clip}\!\left(2.5\cdot\max(0,\cos(q,d)),\,0,\,1\right),
+\end{aligned}
+\end{equation}
+with $q$ the text embedding and $d$ the image embedding. The factor $2.5$ follows standard CLIPScore~\cite{hessel2021clipscore,radford2021learning}; the result is clamped to the unified 0--1 reviewer scale. The unscaled cosine is also stored in the run record for traceability. Because CLIP's tokenizer keeps only 77 tokens, we pass the first 400 characters of the prompt and note that style descriptors beyond that point are not scored. The proxy mode (used when weights are absent) is a separate heuristic based on visual cues and tone matching and is never mixed with real scores in the same comparison.
+
+\subsection{DINOv2 cross-shot consistency}
+Following self-supervised visual features~\cite{caron2021dino,oquab2023dinov2}, for each shot image $i$ we extract a DINOv2 ViT-B/14 feature $f_i$ by combining the CLS token with the mean of patch tokens and $\ell_2$-normalizing. Pairwise similarities $\cos(f_i,f_j)$ are averaged over all shot pairs:
+\begin{equation}
+C_{\text{seq}}=\frac{2}{m(m-1)}\sum_{i<j}\cos(f_i,f_j),\quad m=\#\text{shots}.
+\end{equation}
+When real DINO weights are unavailable, an HSV histogram similarity is used as an explicitly labelled proxy.
+
+\subsection{Aesthetics and VLM proxy}
+The aesthetic score $A$ is a weighted combination of exposure, contrast, tonal range, detail, and color diversity; unlike learned preference rewards~\cite{kirstain2023pickapic,xu2023imagereward}, it is fully transparent and deterministic. The VLM component $V$ uses a rule-based proxy that checks plot keywords, composition, and basic image integrity; a remote VLM endpoint can be configured, but all reported runs use the transparent offline proxy. The reward design deliberately separates \emph{visual quality} from \emph{source faithfulness}: a beautiful image of the wrong event should be rejected by $T$ and $V$, not accepted by $A$.
+
+\subsection{Scoring pipeline}
+Figure~\ref{fig:scoreflow} shows how the four components are computed and combined. CLIP and DINOv2 each take two inputs and produce a cosine similarity; CLIP's score is rescaled by $2.5$ and clamped, DINO feeds the cross-shot consistency term, and the heuristic plus VLM proxy supply the remaining two components. The weighted sum is checked against per-component minima and the overall threshold before a shot is accepted.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+    smallbox/.style={draw,rounded corners,fill=blue!7,minimum width=1.55cm,minimum height=0.7cm,align=center,font=\footnotesize,inner sep=2pt},
+    midbox/.style={draw,rounded corners,fill=teal!10,minimum width=1.65cm,minimum height=0.7cm,align=center,font=\footnotesize,inner sep=2pt},
+    scorebox/.style={draw,rounded corners,fill=green!8,minimum width=0.75cm,minimum height=0.6cm,align=center,font=\footnotesize,inner sep=2pt},
+    endbox/.style={draw,rounded corners,fill=orange!12,minimum width=3.5cm,minimum height=1.0cm,align=center,font=\footnotesize,inner sep=2pt},
+    gatebox/.style={draw,rounded corners,fill=orange!12,minimum width=2.0cm,minimum height=1.0cm,align=center,font=\footnotesize,inner sep=2pt},
+    ar/.style={-{Stealth[length=2mm]},thin,gray!70}
+]
+\node[smallbox] (p) at (0,1.95) {shot\\prompt};
+\node[smallbox] (i) at (0,0.8) {shot\\image};
+\node[midbox] (ct) at (1.95,1.95) {CLIP\\text enc.};
+\node[midbox] (ci) at (1.95,0.8) {CLIP\\image enc.};
+\node[midbox] (cos) at (4.0,1.35) {cos$\times2.5$};
+\node[scorebox] (T) at (5.65,1.35) {$T$};
+\node[midbox] (df) at (1.95,-0.4) {DINOv2\\feat.};
+\node[midbox] (dc) at (4.0,-0.4) {pairwise\\cos};
+\node[scorebox] (C) at (5.65,-0.4) {$C$};
+\node[midbox] (aes) at (1.95,-1.6) {heuristic\\stats};
+\node[scorebox] (A) at (5.65,-1.6) {$A$};
+\node[midbox] (vlm) at (1.95,-2.75) {VLM\\proxy};
+\node[scorebox] (V) at (5.65,-2.75) {$V$};
+\node[endbox] (sum) at (8.4,-0.7) {$S=0.30T+0.15C$\\$+0.25A+0.30V$};
+\node[gatebox] (gate) at (11.4,-0.7) {thresholds\\$\to$ pass/fail};
+\draw[ar] (p.east) -- (ct.west);
+\draw[ar] (i.east) -- (ci.west);
+\draw[ar] (ct.east) -- (cos.west);
+\draw[ar] (ci.east) -- (cos.west);
+\draw[ar] (cos.east) -- (T.west);
+\draw[ar] (i.south) -- (df.west);
+\draw[ar] (df.east) -- (dc.west);
+\draw[ar] (dc.east) -- (C.west);
+\draw[ar] (i.250) -- (aes.west);
+\draw[ar] (aes.east) -- (A.west);
+\draw[ar] (i.280) -- (vlm.west);
+\draw[ar] (vlm.east) -- (V.west);
+\draw[ar] (T.east) -- (sum.150);
+\draw[ar] (C.east) -- (sum.175);
+\draw[ar] (A.east) -- (sum.205);
+\draw[ar] (V.east) -- (sum.240);
+\draw[ar] (sum.east) -- (gate.west);
+\end{tikzpicture}
+\caption{Scoring pipeline. CLIP text and image embeddings are cosine-similar and rescaled by $2.5$; DINOv2 features yield pairwise cross-shot similarities; aesthetics and the VLM proxy are computed from image statistics and rule checks. The four components feed the weighted reviewer.}
+\label{fig:scoreflow}
+\end{figure*}
+
+% ============================================================
+\section{Experimental Framework}
+\label{sec:exp}
+
+\paragraph{Setup.} We use five Chinese-language stories spanning myth, flood control, rebellion, war, and modern revolution: \emph{N\"{u}wa Mends the Sky}, \emph{Dayu Controls the Flood}, \emph{Boats through the Fog}, \emph{Chen Sheng's Uprising}, and \emph{the Xinhai Revolution}. Each story is generated twice---once with the era-derived style and once with the comic preset---giving ten runs of four shots each. Generation uses a fixed seed schedule and Z-Image-Turbo at $512\times288$; the offline renderer is used for smoke tests. For the source-grounded study we split the five stories into three development cases (Boats, Chen Sheng, Dayu) and two held-out cases (N\"{u}wa, Xinhai); the evaluator threshold is tuned only on the development split. All numbers below are from saved runs; each row records its metric mode.
+
+\subsection{Representative generated storyboards}
+Figure~\ref{fig:front} on the first page shows two of the five stories under both style conditions, giving four rows of 1$\times$4 strips. The strips are built directly from each run's generated shot frames; no contact-sheet captions are embedded. The remaining three stories (N\"{u}wa, Dayu, Xinhai) use the same generation path and are covered by the annotation study below.
+
+\subsection{Ten evaluated runs}
+Table~\ref{tab:runs} reports the ten saved runs with the four evaluator components and the weighted total. All CLIP values use the standard $2.5\times$ CLIPScore scaling. DINO numbers are cross-shot feature similarities. The table is the reporting template for the full study: with 20 stories planned in the proposal (5 development / 15 held out), these ten rows are the currently available subset, and new runs can be appended in the same schema.
+
+\begin{table*}[t]
+\centering\small
+\begin{tabular}{@{}lllcccccc@{}}
+\toprule
+\# & Story & Metric mode & CLIP & DINO & Aesth. & VLM & $S$ & Pass \\
+\midrule
+1 & Boats (Fog) & real, era style & 0.726 & 0.423 & 0.866 & 0.977 & 0.791 & 3/4 \\
+2 & Boats (Fog) & real, comic & 0.693 & 0.496 & 0.850 & 0.734 & 0.715 & 2/4 \\
+3 & Chen Sheng & real, era style & 0.722 & 0.671 & 0.753 & 0.960 & 0.793 & 4/4 \\
+4 & Chen Sheng & real, comic & 0.640 & 0.732 & 0.850 & 0.938 & 0.795 & 4/4 \\
+5 & Dayu & real, era style & 0.748 & 0.524 & 0.780 & 0.998 & 0.797 & 3/4 \\
+6 & Dayu & real, comic & 0.661 & 0.368 & 0.843 & 0.899 & 0.734 & 1/4 \\
+7 & N\"{u}wa & real, era style & 0.750 & 0.464 & 0.780 & 0.927 & 0.767 & 2/4 \\
+8 & N\"{u}wa & real, comic & 0.635 & 0.408 & 0.872 & 0.817 & 0.715 & 2/4 \\
+9 & Xinhai & real, era style & 0.708 & 0.325 & 0.543 & 0.995 & 0.695 & 0/4 \\
+10 & Xinhai & real, comic & 0.765 & 0.229 & 0.791 & 0.892 & 0.729 & 0/4 \\
+\bottomrule
+\end{tabular}
+\caption{Ten saved runs: five stories under the era-derived style and the comic preset. Values are run-level means over four shots; \emph{Pass} counts shots meeting all component thresholds. All ten runs record a complete per-shot evaluation table.}
+\label{tab:runs}
+\end{table*}
+
+\subsection{Source-grounded annotation and evaluator comparison}
+The proposal asks two questions that embedding similarity cannot answer: what the source actually requires, and whether an evaluator notices when a frame violates it. We address both on the same ten saved runs.
+
+\paragraph{P0-1: annotation set.} For each story we define twelve checklist items (three per shot) covering concrete events and cross-shot continuity, 60 items in total. Two independent channels label whether an item is required by the source: \textbf{A}, a manual reading of the story, and \textbf{B}, a deterministic lexical rule that accepts an item only if all of its keywords occur in the corresponding source beat. Table~\ref{tab:ann} reports the agreement. Overall agreement is 78.3\,\% with Cohen's $\kappa=0.306$ (fair, following the conventional interpretation~\cite{cohen1960kappa,landis1977kappa}); per-story agreement ranges from 0.50 to 1.00. The moderate $\kappa$ is itself informative: rule extraction silently drops source facts such as \emph{dou huo} (a single oil lamp), \emph{yu fu dan shu} (silk hidden in a fish), and \emph{lu hui du shui} (reed ashes), which the generator's event captions also omit.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Story & Items & Agreement & A+ / B+ \\
+\midrule
+Boats through the Fog & 12 & 0.917 & 12 / 11 \\
+Chen Sheng & 12 & 0.750 & 12 / 9 \\
+Dayu & 12 & 1.000 & 11 / 11 \\
+N\"{u}wa & 12 & 0.750 & 11 / 8 \\
+Xinhai & 12 & 0.500 & 10 / 4 \\
+\midrule
+Overall & 60 & 0.783 & 56 / 43 \\
+\bottomrule
+\end{tabular}
+\caption{P0-1 inter-channel agreement on source-grounded checklist items. A = manual source reading; B = deterministic keyword rule. Agreement is 47/60; $\kappa=0.306$.}
+\label{tab:ann}
+\end{table}
+
+\paragraph{P0-2: three evaluators on the same frames.} We compare (i) a cosine-only evaluator, CLIPScore $\ge 0.60$; (ii) the saved weighted reviewer total, $S\ge 0.60$; and (iii) the weighted score combined with a source-grounded VQA proxy. The proxy asks whether each checklist anchor is visible by comparing CLIP similarity to \emph{``a clear photo of \textlangle anchor\textrangle''} against a generic-scene baseline; the decision threshold $\tau=-2.432$ is tuned only on the three development stories, and a $\pm0.50$ band around it abstains to the weighted decision. This is a lightweight stand-in for a trained TIFA-style VQA model~\cite{hu2023tifa,lin2024,cho2023dsg}, reported as such rather than as a human-level VQA system.
+
+Gold visual labels come from inspecting the saved 1$\times$4 strips (1 = anchor visible, 0 = absent or contradicted). The positive class is \emph{unmet requirement}. Table~\ref{tab:eval3} reports results on the 48 held-out judgments (N\"{u}wa and Xinhai; 72 development judgments are used only for tuning). The cosine-only evaluator is a weak baseline (F1 0.074): with CLIPScore computed exactly as in the reviewer, 111/120 frames clear 0.60, so it rejects only 2 of 24 unmet requirements. Adding the source-grounded question check raises F1 from 0.364 to 0.615, recall from 0.25 to 0.67, and cuts false accepts from 18 to 8, at the cost of more false rejects (3 to 12). Abstentions are 3/48 (6.3\,\%).
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Evaluator & P & R & F1 & FA & FR \\
+\midrule
+Cosine only       & 0.333 & 0.042 & 0.074 & 23 & 2 \\
+Weighted reviewer & 0.667 & 0.250 & 0.364 & 18 & 3 \\
+Weighted + VQA    & 0.571 & 0.667 & 0.615 & 8  & 12 \\
+\bottomrule
+\end{tabular}
+\captionof{table}{P0-2 held-out error detection (positive = source requirement unmet). FA = false accept (missed violation); FR = false reject. CLIPScore is computed exactly as in the reviewer ($\mathrm{clamp}(2.5\cos,0,1)$); it clears 0.60 on 111/120 frames and therefore rejects only 2 of 24 unmet requirements. A full per-error-type decomposition is reported in the supplementary notes.}
+\label{tab:eval3}
+\end{center}
+
+Table~\ref{tab:eval3b} decomposes the held-out misses by error type. The cosine-only evaluator detects just one case (a cross-story contamination whose low CLIPScore is incidental); it misses every event omission and identity drift. The weighted reviewer catches a few event omissions but almost no identity drift. The VQA proxy improves event omission (9/13) and identity drift (6/7), but reversed actions and contamination remain effectively unsolved---a limitation of CLIP-based question answering rather than of the checklist design.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Error type & n & Cosine & Weighted & +VQA \\
+\midrule
+Event omission    & 13 & 0 & 5 & 9 \\
+Identity drift    & 7  & 0 & 1 & 6 \\
+Contamination     & 3  & 1 & 0 & 1 \\
+Reversed action   & 1  & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Detected / total unmet requirements by error type on the held-out split. Contamination = an event imported from a different story (e.g., the N\"{u}wa sky-repair appearing in the Dayu flood story).}
+\label{tab:eval3b}
+\end{table}
+
+\subsection{Metric regimes and what they reveal}
+Three observations follow from Table~\ref{tab:runs}. First, standard CLIPScore values cluster in a narrow 0.63--0.77 band across all ten runs even though the stories and style conditions differ, so the score barely discriminates events. Second, even the lowest row (Xinhai era style, 0.71) falls inside this band: its frames are as generically plausible as the higher-scoring runs, so a low-lying score does not by itself identify a specific failure. Third, DINOv2 varies much more (0.229--0.732), showing that visual style and subject continuity are captured even when event semantics are not.
+
+We compared three real generations under the same era-derived configuration. Their standard CLIPScores are nearly indistinguishable---N\"{u}wa $0.71$, Chen Sheng $0.72$, Xinhai $0.71$---despite depicting a sky repair, an uprising, and a revolution. Their DINOv2 consistencies separate sharply ($0.370$, $0.802$, $0.325$), because the stories reuse character tokens and palettes to different degrees. As Figure~\ref{fig:front} suggests, the renderer reproduces the shared \emph{genre} but not the distinguishing \emph{event}. CLIPScore, computed against the whole prompt, is dominated by that genre; DINOv2, comparing frames to each other, tracks subject stability. Neither directly measures source faithfulness, which is why the study below uses a separate, source-grounded signal: CLIPScore is a floor on gross agreement, not a discriminator between stories, and a high value is neither necessary nor sufficient for a shot to depict its event.
+
+\subsection{A controlled check on the similarity ceiling}
+We ran two diagnostic experiments on the same saved images, reporting standard CLIPScore throughout. In the first, replacing the original prompt with a human-written English description of the \emph{visible content} gave a mean score of 0.68---lower than the 0.71 obtained with the original prompt. In the second, applying brightness, contrast, sharpness, and center-crop transformations changed the mean by at most $\pm0.01$. Together these results indicate that the bottleneck is not token truncation or image post-processing: the images contain generic groups of costumed figures rather than the concrete story anchors (five-coloured stones, fox fire, a Wuchang gunshot). Even an oracle description of the visible content plateaus near 0.68, so the ceiling is set by image content rather than by the scoring text.
+
+Table~\ref{tab:diag} summarizes the diagnostic comparison on the same twelve saved images in standard CLIPScore units. Only changing the scoring text reduces the mean, and only changing the image with enhancements leaves it essentially unchanged; the small best-of-three sampling gain (about $+0.03$--$0.05$) is not enough to close the gap. These results are the empirical basis for treating the weighted and source-grounded components as necessary complements to embedding similarity.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lc@{}}
+\toprule
+Condition on the same 12 images & mean CLIPScore \\
+\midrule
+Original generated prompt (scored text) & 0.71 \\
+Human oracle: description of visible content & 0.68 \\
+Compressed English event caption & 0.59 \\
+Event caption $+$ global style & 0.68 \\
+Negative control (unrelated modern office) & 0.26 \\
+\addlinespace
+Image enhancements (bright/contrast/sharp/crop) & 0.70--0.71 \\
+Best-of-3 seed sampling (selected image) & 0.74--0.76 \\
+\bottomrule
+\end{tabular}
+\caption{Diagnostic CLIPScore comparisons (standard $2.5\times$ scaling) on the same twelve saved frames. The scorer responds to generic visual content, not to the intended story event; post-processing and seed sampling cannot lift the score out of a narrow 0.59--0.76 band.}
+\label{tab:diag}
+\end{table}
+
+% ============================================================
+\section{Qualitative Failure Analysis}
+\label{sec:qual}
+
+Table~\ref{tab:fail} records the recurring failure modes observed across the five storyboards. The pattern is consistent: the renderer produces a coherent \emph{genre} image (ancient costumed figures, dark cinematic lighting) but omits the \emph{specific} event that defines the beat. This explains why CLIPScore is nearly identical across stories while DINOv2 varies: the global style is reproduced, but the discriminative content is not.
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}p{1.5cm}p{2.7cm}p{3.3cm}@{}}
+\toprule
+Story & Visual output & Missing anchor \\
+\midrule
+N\"uwa & ancient soldiers / crowds & five-coloured stones, molten sky repair, giant turtle \\
+Chen Sheng & armoured officer in all shots & field labour, fish-belly silk, fox cry, raised poles \\
+Xinhai & 1910s setting; palace robe in shot 4 & Wuchang gunshot, Sun Yat-sen, 1912 inauguration \\
+Boats & costumed figures near water & fog, drumming, arrow-laden straw boats \\
+Burning Camps & soldiers in dark scene & linked ships, fire chain, night attack \\
+\bottomrule
+\end{tabular}
+\captionof{table}{Recurring gap between generated image and source event; observations from the saved contact sheets, not automated labels.}
+\label{tab:fail}
+\end{center}
+
+Two implementation choices partially mitigate these failures. First, the comic style preset moves the output from a dark photographic register toward clean line art and flat shading, which makes the generated subjects easier to inspect but does not add the missing objects. Second, the VLM proxy still reports high values (0.91--0.99) on these frames because it checks coarse cues such as darkness, crowds, and period keywords; this is precisely the blind spot that source-based questions are meant to close.
+
+% ============================================================
+\section{Implementation Details}
+\label{sec:impl}
+
+The prototype is a Python package with a small dependency footprint. The minimal path (rule parsing, a built-in renderer, and proxy metrics) needs only NumPy and Pillow and runs fully offline; a real Z-Image backend and real CLIP/DINOv2 weights are optional. It exposes controls for story input, parsing mode, style preset, generation backend, GPU memory mode, shot count, resolution, and evaluation thresholds, and every run records the resolved settings so its result can be reproduced.
+
+Each run writes a structured snapshot (story text, entities, shots with prompts and seeds, per-shot reviews), a metric report with its scoring modes, and a contact sheet. Metric modes are recorded explicitly so a proxy number is never mistaken for a real score. On an RTX 5060 Ti 16\,GB, real CLIP adds $\sim$13.7\,s load and 1.3\,s per image, DINOv2 $\sim$0.7\,s load and 0.2\,s per image, peaking near 0.97\,GB.
+
+% ============================================================
+\section{Discussion and Limitations}
+\label{sec:limit}
+
+\textbf{Grounding.} The central limitation is that the generator reproduces genre but not event. All five stories show the expected costumes and cinematic lighting, yet the objects that identify an event---the five-coloured stones, the silk in a fish, the fox fire, the Wuchang gunshot---are often absent (Table~\ref{tab:fail}). Style presets change the medium but add no anchors: \emph{comic} makes Figure~\ref{fig:front} easier to inspect yet the objects remain missing. The CLIP diagnostic agrees---even an oracle description scores no higher than the original prompt, so the ceiling is set by image content. Closing this gap is a generation problem, not a scoring trick.
+
+\textbf{Coverage of the evaluator.} The P0-2 check is a CLIP-similarity proxy, not a trained VQA model, and this shows up in what it misses. It improves event omission (9/13) and identity drift (6/7) but leaves reversed actions (0/1) and cross-story contamination (1/3) largely invisible (Table~\ref{tab:eval3b}): a reversed handoff still shows the same two people and object, so the anchor test passes. A genuine source-grounded VQA model that reads relations could catch these; our noun-phrase proxy cannot. The F1 of 0.615 is thus an upper bound on this lightweight design, not a full TIFA-style system.
+
+\textbf{Scale and annotation.} The checklist has 60 items over five stories, one manual channel plus a lexical rule, with only fair agreement ($\kappa=0.306$). A larger study would use two independent annotators, more stories and shots, and report confidence intervals. Finally, the $2.5\times$ rescaling fixes a units confusion but not image quality: a rescaled $0.71$ can still depict the wrong event. Evaluation should target source-grounded event and relation checks, not a single similarity score.
+
+\textbf{Deployment trade-offs.} The layered design keeps the common path cheap: rule parsing, proxy metrics, and a built-in renderer run offline in seconds; the real backend and pretrained encoders load only for higher-fidelity runs, and every run records its configuration.
+
+% ============================================================
+\section{Conclusion}
+\label{sec:concl}
+
+We presented \method, a five-agent system that converts an arbitrary short story into a 4--8 shot storyboard, with every decision recorded in an auditable blackboard. Our focus was evaluation: whether automated scores can detect a departure from the source and trigger a useful correction. We combined a weighted reviewer with a real CLIP ViT-B/32 text--image score, a DINOv2 cross-shot consistency score, heuristic aesthetics, and a rule-based VLM proxy, and reported the architecture, scoring formulas, and experiments on five stories and ten runs. The four scores proved complementary. CLIP agreement stays within a narrow band across stories---around $0.7$ even for an oracle description of the visible content---so overall text--image similarity cannot separate faithful from unfaithful storyboards. DINOv2, by contrast, varies sharply with cross-shot subject stability, and the VLM proxy is high but coarse, rewarding genre cues rather than specific events. We therefore built a 60-item source-grounded checklist and compared three evaluators on held-out stories: adding source-grounded question checks raises error-detection F1 from $0.364$ to $0.615$ and halves false accepts, showing that checking the events a story names is more informative than overall image--text agreement. The remaining misses are relational---reversed actions and cross-story contamination---calling for a genuine VQA model that reads relations. The broader lesson is layered, source-grounded evaluation: a similarity score for gross alignment, an embedding-consistency score for subject stability, and a source-grounded check for the events the story actually names.
+
+\clearpage
+% ============================================================
+{\small
+\bibliographystyle{plain}
+\begin{thebibliography}{99}
+
+\bibitem{lin2024} Z. Lin et al. \newblock Evaluating text-to-visual generation with image-to-text generation. \newblock \emph{ECCV}, 2024.
+
+\bibitem{zhou2024} Y. Zhou et al. \newblock StoryDiffusion: Consistent self-attention for long-range image and video generation. \newblock \emph{NeurIPS}, 2024.
+
+\bibitem{hessel2021clipscore} J. Hessel et al. \newblock CLIPScore: A reference-free evaluation metric for image captioning. \newblock \emph{EMNLP}, 2021.
+
+\bibitem{hu2023tifa} Y. Hu et al. \newblock TIFA: Accurate and interpretable text-to-image faithfulness evaluation with question answering. \newblock \emph{ICCV}, 2023.
+
+\bibitem{radford2021learning} A. Radford et al. \newblock Learning transferable visual models from natural language supervision. \newblock \emph{ICML}, 2021.
+
+\bibitem{oquab2023dinov2} M. Oquab et al. \newblock DINOv2: Learning robust visual features without supervision. \newblock \emph{arXiv:2304.07193}, 2023.
+
+\bibitem{ho2020ddpm} J. Ho et al. \newblock Denoising diffusion probabilistic models. \newblock \emph{NeurIPS}, 2020.
+
+\bibitem{rombach2022ldm} R. Rombach et al. \newblock High-resolution image synthesis with latent diffusion models. \newblock \emph{CVPR}, 2022.
+
+\bibitem{saharia2022imagen} C. Saharia et al. \newblock Photorealistic text-to-image diffusion models with deep language understanding. \newblock \emph{NeurIPS}, 2022.
+
+\bibitem{ruiz2023dreambooth} N. Ruiz et al. \newblock DreamBooth: Fine tuning text-to-image diffusion models for subject-driven generation. \newblock \emph{CVPR}, 2023.
+
+\bibitem{huang2023t2icompbench} K. Huang et al. \newblock T2I-CompBench: A comprehensive benchmark for open-world compositional text-to-image generation. \newblock \emph{NeurIPS}, 2023.
+
+\bibitem{cho2023dsg} J. Cho et al. \newblock Davidsonian scene graph: Improving reliability in fine-grained evaluation for text-image generation. \newblock \emph{ICLR}, 2024.
+
+\bibitem{kirstain2023pickapic} Y. Kirstain et al. \newblock Pick-a-Pic: An open dataset of user preferences for text-to-image generation. \newblock \emph{NeurIPS}, 2023.
+
+\bibitem{xu2023imagereward} J. Xu et al. \newblock ImageReward: Learning and evaluating human preferences for text-to-image generation. \newblock \emph{NeurIPS}, 2023.
+
+\bibitem{caron2021dino} M. Caron et al. \newblock Emerging properties in self-supervised vision transformers. \newblock \emph{ICCV}, 2021.
+
+\bibitem{li2019storygan} Y. Li et al. \newblock StoryGAN: A sequential conditional GAN for story visualization. \newblock \emph{CVPR}, 2019.
+
+\bibitem{wu2023autogen} Q. Wu et al. \newblock AutoGen: Enabling next-gen LLM applications via multi-agent conversation. \newblock \emph{arXiv:2308.08155}, 2023.
+
+\bibitem{hong2024metagpt} S. Hong et al. \newblock MetaGPT: Meta programming for a multi-agent collaborative framework. \newblock \emph{ICLR}, 2024.
+
+\bibitem{shinn2024reflexion} N. Shinn et al. \newblock Reflexion: Language agents with verbal reinforcement learning. \newblock \emph{NeurIPS}, 2023.
+
+\bibitem{madaan2023selfrefine} A. Madaan et al. \newblock Self-Refine: Iterative refinement with self-feedback. \newblock \emph{NeurIPS}, 2023.
+
+\bibitem{cohen1960kappa} J. Cohen. \newblock A coefficient of agreement for nominal scales. \newblock \emph{Educational and Psychological Measurement}, 1960.
+
+\bibitem{landis1977kappa} J. Landis and G. Koch. \newblock The measurement of observer agreement for categorical data. \newblock \emph{Biometrics}, 1977.
+
+\bibitem{goodfellow2014gan} I. Goodfellow et al. \newblock Generative adversarial nets. \newblock \emph{NeurIPS}, 2014.
+
+\bibitem{kingma2013vae} D. Kingma and M. Welling. \newblock Auto-encoding variational Bayes. \newblock \emph{ICLR}, 2014.
+
+\bibitem{vaswani2017attention} A. Vaswani et al. \newblock Attention is all you need. \newblock \emph{NeurIPS}, 2017.
+
+\bibitem{dosovitskiy2021vit} A. Dosovitskiy et al. \newblock An image is worth 16$\times$16 words: Transformers for image recognition at scale. \newblock \emph{ICLR}, 2021.
+
+\bibitem{ramesh2022dalle2} A. Ramesh et al. \newblock Hierarchical text-conditional image generation with CLIP latents. \newblock \emph{arXiv:2204.06125}, 2022.
+
+\bibitem{kirillov2023sam} A. Kirillov et al. \newblock Segment anything. \newblock \emph{ICCV}, 2023.
+
+\bibitem{li2022blip} J. Li et al. \newblock BLIP: Bootstrapping language--image pre-training for unified vision--language understanding and generation. \newblock \emph{ICML}, 2022.
+
+\bibitem{liu2023llava} H. Liu et al. \newblock Visual instruction tuning. \newblock \emph{NeurIPS}, 2023.
+
+\bibitem{zhang2018stackgan} H. Zhang et al. \newblock StackGAN++: Realistic image synthesis with stacked generative adversarial networks. \newblock \emph{TPAMI}, 2018.
+
+\bibitem{isola2017pix2pix} P. Isola et al. \newblock Image-to-image translation with conditional adversarial networks. \newblock \emph{CVPR}, 2017.
+
+\bibitem{zhu2017cyclegan} J.-Y. Zhu et al. \newblock Unpaired image-to-image translation using cycle-consistent adversarial networks. \newblock \emph{ICCV}, 2017.
+
+\bibitem{zhang2023adding} L. Zhang et al. \newblock Adding conditional control to text-to-image diffusion models. \newblock \emph{ICCV}, 2023.
+
+\bibitem{ye2023ipadapter} H. Ye et al. \newblock IP-Adapter: Text compatible image prompt adapter for text-to-image diffusion models. \newblock \emph{arXiv:2308.06721}, 2023.
+
+\bibitem{lewis2020retrieval} P. Lewis et al. \newblock Retrieval-augmented generation for knowledge-intensive NLP tasks. \newblock \emph{NeurIPS}, 2020.
+
+\bibitem{yao2023react} S. Yao et al. \newblock ReAct: Synergizing reasoning and acting in language models. \newblock \emph{ICLR}, 2023.
+
+\bibitem{li2023camel} G. Li et al. \newblock CAMEL: Communicative agents for ``mind'' exploration of large language model society. \newblock \emph{NeurIPS}, 2023.
+
+\bibitem{park2023generative} J. S. Park et al. \newblock Generative agents: Interactive simulacra of human behavior. \newblock \emph{UIST}, 2023.
+
+\bibitem{sharma2018conceptual} P. Sharma et al. \newblock Conceptual captions: A cleaned, hypernymed, image alt-text dataset. \newblock \emph{ACL}, 2018.
+
+\end{thebibliography}
+}
+
+\end{document}
