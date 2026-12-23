@@ -1,50 +1,222 @@
 # StoryBoard Agent · 多智能体故事分镜生成系统
 
-把任意故事文本自动变成一套可审阅的分镜：
+把任意短故事文本自动转换为 4–8 镜故事板：五个 Agent 共享一块可审计的黑板，逐镜生成、逐镜验收、按需修复，最后输出分镜图、预览长图与完整运行记录。
 
 ```text
-故事文本 → 结构化剧本/角色/风格 → 分镜表 → 逐镜出图 → 指标+VLM 验收 → 跨镜一致性检查 → 分镜册
+故事文本 → ScriptAgent → StoryboardAgent → RenderAgent → ReviewerAgent → ConsistencyAgent
+              └──────────────────── Blackboard（共享黑板，落盘 storyboard.json）────────────────────┘
 ```
 
-两个关键可选项：
+![报告第一页：四个故事板对比](assets/front_page.png)
 
-- **分镜来源**：`rule`（默认，零依赖文本规则）/ `llm`（部署 OpenAI 兼容服务后启用）
-- **出图后端**：`mock`（纯 PIL，最小本地可跑）/ `zimage`（本地 GPU 真实出图）/ `cloud`（云侧图像接口）
-
-项目位置：`E:/PyProj/t2i-story-agent`
+> 与报告首页 Figure 1 一致：两个故事 × 两种风格，每行是一组 1×4 分镜条，直接由各次真实运行的逐镜图片拼成，用于展示 comic 风格预设对呈现效果的影响。完整实验与指标见 `report/main.pdf`。
 
 ---
 
-## 效果展示
+## 1. Agent 原理与关键代码
 
-《草船借箭》分镜预览长图（每镜按"描述 + 画面 + 标题"排列，来自真实运行结果）：
+### 1.1 共享黑板（Blackboard）
 
-![草船借箭分镜预览](assets/preview_caochuan.png)
+`story_agent/blackboard.py` 定义 `Character / Scene / Beat / Shot` 等数据结构和 `Blackboard` 容器。五个 Agent 不直接互相调用，只通过 `bb.post(agent, key, value)` 写入/读取状态；所有决策和日志随运行落盘为 `storyboard.json`，因此替换故事时不用改任何 Agent 代码。
 
-> 完整产物见 `output/caochuan_20261118_222916/`（该目录不入库，图片已另存到 `assets/` 供展示）。
+```python
+# story_agent/blackboard.py
+@dataclass
+class Shot:
+    shot_id: int; title: str = ""; beat_id: int = 0
+    shot_size: str = ""; composition: str = ""; lighting: str = ""; camera: str = ""
+    characters: List[str] = field(default_factory=list)
+    emotion: str = ""; scene_hint: str = ""; action: str = ""
+    event_caption: str = ""        # 英文视觉事件句，build_prompt 以此为主体
+    prompt: str = ""; image_path: str = ""; seed: int = 0
+    review: Dict[str, Any] = field(default_factory=dict)
+
+@dataclass
+class Blackboard:
+    characters: Dict[str, Character] = field(default_factory=dict)
+    beats: List[Beat] = field(default_factory=list)
+    shots: List[Shot] = field(default_factory=list)
+    def post(self, agent: str, key: str, value: Any) -> None:
+        setattr(self, key, value)
+        self.log(agent, "写入黑板 <- %s" % key)
+```
+
+### 1.2 ScriptAgent：通用故事解析
+
+`story_agent/agents.py` 的 `ScriptAgent.run()` 调用 `script_parser.parse_story()`，从**输入文本本身**推导角色、外观 token、场景、情绪、全局风格与叙事节拍，再固化到黑板。解析器（`story_agent/script_parser.py`）提供 `rule`（默认，零依赖）和 `llm`（可选）两条路径，不含任何故事专属常量：
+
+- 角色：姓氏/别名归一 + 词频，外观 token 按身份线索合成并按名字哈希固定配色；
+- 节拍：`_split_beats()` 按段落/句子切 4–8 拍；`_event_caption()` 按动词词典抽「主体 + 动作 + 物件」的英文视觉事件句；
+- 风格：`STYLE_PRESETS`（`mythic_ink` / `qin_rain` / `newsreel_1911` / `wuxia_epic` / `comic`）与按朝代关键词自动推导。
+
+```python
+# story_agent/agents.py · ScriptAgent.run
+parsed = script_parser.parse_story(text, mode=mode, style=style)
+bb.post(self.name, "characters", chars)      # 外观 token 固化，后续逐镜复用
+bb.post(self.name, "scenes", scenes)
+bb.post(self.name, "beats", beats)           # 含 event_caption
+bb.post(self.name, "global_style", parsed.global_style)
+```
+
+### 1.3 StoryboardAgent：分镜编排
+
+把节拍表展开成 4–8 镜。镜头语言（景别/构图/光线/运镜）由 `_plan_shot()` 按每拍文本关键词动态选择；一镜多拍时按主动作去重，最多保留两条 `event_caption`，并给每镜分配固定 seed 序列。
+
+```python
+# story_agent/agents.py · StoryboardAgent.run
+n = max(4, min(max_shots, 8))
+size, comp, light, cam = _plan_shot(merged, i, sc.weather if sc else "", sc.time if sc else "")
+caps, seen_actions = [], set()
+for b in grp:
+    cap = b.event_caption
+    action = cap.split(", in ")[0]
+    if action in seen_actions: continue
+    seen_actions.add(action); caps.append(cap)
+shots.append(Shot(..., event_caption="; ".join(caps[:2]), seed=config.GEN["seed"] + i * 101))
+bb.post(self.name, "shots", shots)
+```
+
+### 1.4 RenderAgent：情节优先的 prompt 拼接
+
+`build_prompt()` 把**完整情节放在最前**：英文事件句打头（对 CLIP 友好），紧跟本镜完整原文情节，再依次接全局风格串、角色身份锚点、场景与情绪。风格串前置是为了避免被 CLIP 的 77-token 截断吃掉；`comic` 等预设会切换前缀，避免把画风拽回真人电影。
+
+```python
+# story_agent/agents.py · RenderAgent.build_prompt
+lead = {"comic": "Anime textbook illustration depicting: ",
+        "mythic_ink": "Mythic ink-wash illustration depicting: ",
+        "newsreel_1911": "Documentary film still depicting: "}.get(
+            bb.meta.get("style", ""), "Cinematic film still depicting: ")
+parts = [lead + plot, bb.global_style,
+         ("On screen: " + "; ".join(cast)) if cast else "",
+         "Setting: " + s.scene_hint, "Mood: " + s.emotion]
+return ". ".join(p for p in parts if p)
+```
+
+### 1.5 ReviewerAgent：验收与修复闭环
+
+逐镜调 `metrics.evaluate_shot()` 得到四个分量与总分，不达标时按问题类型决策：曝光/对比/锐度类做局部修复（`repair_image`），情节不符或崩坏则换 seed 重画，单镜最多 `max_repair=2` 次。
+
+```python
+# story_agent/agents.py · ReviewerAgent.run
+for attempt in range(1, config.THRESHOLDS["max_repair"] + 1):
+    r = metrics.evaluate_shot(img, s, self.render.ref, s.prompt)
+    if r["passed"]: break
+    if r["action"] == "local_repair":
+        img = metrics.repair_image(img, r["issues"]); img.save(s.image_path)
+    else:
+        _, info = self.render.render_one(s, attempt + 1)
+        img = Image.open(s.image_path).convert("RGB")
+```
+
+### 1.6 ConsistencyAgent：跨镜一致性与分镜册
+
+校验角色外观 token 复用率、全局风格串一致率、跨镜两两相似度（真实 DINOv2 特征余弦或 HSV 直方图代理），最后输出 `contact_sheet.png`、预览长图 `preview.png`、`storyboard.html`、`report.md` 并保存 `storyboard.json`。
+
+```python
+# story_agent/agents.py · ConsistencyAgent.run
+feats = [metrics.dino_feature(im) for im in imgs]          # 真实 DINO 开启时
+pair = [metrics._cos(feats[i], feats[j], _torch) for i in range(len(feats)) for j in range(i+1, len(feats))]
+image_style = round(float(np.mean(pair)), 4)
+bb.save(self.outdir / "storyboard.json")
+```
+
+主入口 `main.py` 按三阶段串起上述五个 Agent（`ScriptAgent`/`StoryboardAgent` → `RenderAgent` → `ReviewerAgent`/`ConsistencyAgent`），并把每条日志同时写入 `output/<故事名>_<时间>/run.log`。
 
 ---
 
-## 1. 最小可运行：rule + mock
+## 2. Eval 实验做法与相关代码
 
-这条路径**不需要 GPU、不需要模型权重、不需要 LLM、不需要网络**，只需要 Python + `numpy` + `Pillow`。
+评估分两层：**运行时的四项加权验收**（`story_agent/metrics.py`）和**事后的源依据标注对比实验**（`report/_run_p0.py`）。
+
+### 2.1 四项评分与加权总分
+
+`metrics.evaluate_shot()` 计算 CLIPScore、角色一致性、审美分、VLM 检查，并按 `S = 0.30T + 0.15C + 0.25A + 0.30V` 加权；通过条件是 `S ≥ 0.60` 且各适用分量都过各自门槛。无参考图时 DINO 权重重新分配，不静默记零。每项都有 real（真实权重）与 proxy（零依赖代理）两条路径，当前模式记在 `modes` 字段。
+
+CLIP 采用标准 CLIPScore 口径 `clamp(2.5 × max(0, cos(q,d)), 0, 1)`，raw cosine 另存 `raw_cosine` 便于追溯：
+
+```python
+# story_agent/metrics.py · clipscore
+sim = _cos(f.image_embeds, f.text_embeds, torch)
+score = max(0.0, min(1.0, 2.5 * sim))
+return round(score, 4), "real(CLIP ViT-B/32, CLIPScore×2.5)", {"raw_cosine": round(sim, 4), ...}
+```
+
+```python
+# story_agent/metrics.py · evaluate_shot
+w = {"clip": .30, "dino": .15, "aesthetic": .25, "vlm": .30}
+total = w["clip"]*cs + w["dino"]*ds + w["aesthetic"]*aes + w["vlm"]*vs
+passed = total >= th["overall"] and not failed
+```
+
+报告 Table 1 汇总了 5 个中文故事 × 2 种风格 = 10 次真实运行（每次 4 镜）的四项分量与 `S`；所有 CLIP 值均为标准缩放口径。
+
+### 2.2 P0-1：源依据标注集
+
+`report/p0_annotation_set.py` 定义 5 个故事 × 4 镜 × 3 条 = **60 条**检查项，每条含 `desc_en`（英文事件锚点）、`keywords`、`error_type`、`essential_a`（人工阅读源文本）和 `gold`（查看已保存 1×4 图条后的视觉标签）。两条独立通道判定「源文本是否要求该事件」：A 人工，B 确定性关键词规则（`keywords` 全部命中对应节拍）。整体一致率 78.3%，Cohen's κ = 0.306（fair）。
+
+```python
+# report/p0_annotation_set.py
+dict(id='ccjj1a', story='ccjj', shot=1, type='event',
+     desc_en='straw dummies lashed onto boats', desc_zh='船上扎满草人',
+     error_type='event_omission', keywords=['草人'],
+     essential_a=1, gold={'raw': 1, 'comic': 1})
+```
+
+```python
+# report/_run_p0.py · annotator_b / kappa
+def annotator_b(item):
+    text = shot_action(item['story'], item['shot'])
+    return int(all(k in text for k in item['keywords']))
+```
+
+### 2.3 P0-2：同一批图上的三种评估器对比
+
+120 条 (item, run) 判定 = 60 项 × 2 种风格；3 个开发故事（草船借箭/陈胜/大禹，72 条）只用于调阈值，2 个留出故事（女娲/辛亥，48 条）用于测试。**正类 = 源需求未满足**。三种评估器：
+
+1. **Cosine only**：`CLIPScore(modified prompt, image) ≥ 0.60` → pass，与 reviewer 完全同口径 `clamp(2.5 cos, 0, 1)`；
+2. **Weighted reviewer**：已保存的 `S ≥ 0.60` → pass；
+3. **Weighted + VQA**：在 weighted 基础上叠加源依据 VQA proxy。该 proxy 用 CLIP 比较图片与具体锚点描述、以及通用古装场景 baseline 的相似度之差：`diff = s["a clear photo of <anchor>"] - s[BASE_TEXT]`，减掉共性题材的基础分，只保留锚点事件的增量证据。τ = −2.432 仅在开发集上调出，`|diff − τ| ≤ 0.50` 时弃权并回退到 weighted 判定。
+
+```python
+# report/_run_p0.py · VQA proxy 与阈值
+BASE_TEXT = 'a photo of people in historical costumes, generic scene'
+def vqa_diff(image, desc):
+    s = clip_sims(image, ['a clear photo of ' + desc, BASE_TEXT])
+    return float(s[0] - s[1])
+
+# 开发集上按 F1 搜阈值；测试集用 |diff - tau| <= UNCLEAR_BAND 弃权
+pred = None if abs(r['diff'] - tau) <= UNCLEAR_BAND else (r['diff'] < tau)
+comb = (not r['weighted_pass']) if pred is None else ((not r['weighted_pass']) or pred)
+```
+
+留出集结果（正类 = 源需求未满足）：
+
+| Evaluator | Precision | Recall | F1 | False accept | False reject |
+|---|---|---|---|---|---|
+| Cosine only | 0.333 | 0.042 | 0.074 | 23 | 2 |
+| Weighted reviewer | 0.667 | 0.250 | 0.364 | 18 | 3 |
+| Weighted + VQA proxy | 0.571 | 0.667 | 0.615 | 8 | 12 |
+
+事件锚点检查把 F1 从 0.364 提到 0.615、漏检（false accept）从 18 降到 8；但关系类错误（reversed action、跨故事污染）仍未解决，说明 CLIP 式问答对关系不敏感，需要真正的 VQA 模型。
+
+复现实验：`report/_build_strips.py` 从各次运行的 `shots/` 生成 `report/_ann/*.png` 图条，`report/_run_p0.py` 读取本地 CLIP 权重计算并输出 `report/p0_results.json` 与 `report/p0_results.md`。
+
+---
+
+## 3. 运行
+
+### 3.1 无模型跑通（rule + mock）
+
+不需要 GPU、模型权重、LLM 或网络，只需 Python + `numpy` + `Pillow`：
 
 ```bash
-# 在项目目录执行
 python -m pip install -r requirements.txt
 
-# 用内置示例故事
+# 内置示例故事
 python main.py --story chensheng --script-mode rule --backend mock --shots 4 --size 512x288
 
-# 用任意指定文本文件（相对/绝对路径都可以）
-python main.py --story D:/stories/my_story.txt --script-mode rule --backend mock
-```
-
-Windows 可直接双击 `run.bat`，或：
-
-```bat
-set PY=E:\Anaconda\envs\showo2\python.exe
-%PY% main.py --story D:\stories\my_story.txt --script-mode rule --backend mock --shots 4
+# 任意故事文本文件（相对/绝对路径均可）
+python main.py --story D:/stories/my_story.txt --script-mode rule --backend mock --shots 4
 ```
 
 运行结束后在 `output/<故事名>_<时间>/` 得到：
@@ -54,255 +226,13 @@ set PY=E:\Anaconda\envs\showo2\python.exe
 | `shots/*.png` | 逐镜画面 |
 | `char_ref.png` | 角色外观参考/降级色卡 |
 | `contact_sheet.png` | 分镜总览网格图 |
-| `preview.png` | **预览长图**：按顺序列出每镜的“描述 + 分镜图 + 标题” |
-| `storyboard.html` | 分镜册，含完整 prompt、指标和输入故事全文 |
+| `preview.png` | 预览长图：每镜「描述 + 画面 + 标题」 |
+| `storyboard.html` | 分镜册，含完整 prompt、指标与输入故事全文 |
 | `storyboard.json` | 共享黑板快照，可复现/审计 |
-| `report.md` | 运行报告 |
-| `run.log` | 控制台日志 |
+| `report.md` / `run.log` | 运行报告与控制台日志 |
 
-> `--shots` 会被限制在 **4–8 镜**；故事文本太短时解析器会自动按句补足节拍。
+> `--shots` 限制在 4–8 镜；故事文本太短时解析器会自动按句补足节拍。
 
----
+### 3.2 run.bat
 
-## 2. 项目流程
-
-```text
-                         ┌──────────── Blackboard 共享黑板 ────────────┐
-                         │ characters / scenes / beats / shots / reviews │
-                         └──────────────────────────────────────────────┘
-
-  [输入]  .txt 故事文件或 stories/ 下的内置故事名
-      │
-      ▼
-  STAGE 1  预处理
-      ScriptAgent    → script_parser(rule | llm) → 角色/场景/情绪/全局风格
-      StoryboardAgent → 按叙事节拍拆 4–8 镜，定景别/构图/光线/运镜/seed
-      │
-      ▼
-  STAGE 2  生成
-      RenderAgent    → 按分镜拼英文 prompt，复用角色外观 token
-      Backend        → mock（PIL） / zimage（GPU） / cloud（HTTP）
-      │
-      ▼
-  STAGE 3  评估
-      ReviewerAgent   → CLIPScore + 一致性 + 审美 + VLM 检查，必要时局部修复/重画
-      ConsistencyAgent → 角色 token 复用率、风格串一致率、跨镜色彩一致性
-      │
-      ▼
-  [输出]  shots / preview / contact_sheet / storyboard.html / report.md
-```
-
-五个 Agent 只通过黑板交换状态；黑板最后落盘为 `storyboard.json`。任何阶段都能从日志和 JSON 回溯。
-
----
-
-## 3. 实现原理
-
-### 3.1 共享黑板（Blackboard）
-
-`story_agent/blackboard.py` 定义 `Character / Scene / Beat / Shot` 等数据结构。ScriptAgent 写入角色、场景、节拍和风格串；StoryboardAgent 写入分镜；RenderAgent 写入图片路径、prompt 和 seed；ReviewerAgent 写入验收结果。这样替换任意故事时不需要改 Agent 代码。
-
-### 3.2 分镜来源一：rule 规则版（默认）
-
-`story_agent/script_parser.py` 的 `parse_rule()` 从**输入文本本身**推导：
-
-- **角色**：中文单姓/复姓识别 + 说话人加权 + 别名归一；群体角色识别“戍卒/将士/众人/军官”等；
-- **外观**：按角色上下文命中“农夫/士兵/将军/女子/老者”等线索合成稳定英文 token，并按名字哈希固定配色；
-- **场景/情绪/标题**：地点、时间、天气、情绪词表动态命中；标题取台词或首句；
-- **时代风格**：识别秦/三国/汉/唐/宋/明/清等词生成全局风格串，未识别则不套朝代；
-- **节拍与镜头语言**：按段落/句子切 4–8 拍；景别（特写/近景/中景/全景/远景）、构图、光线、运镜由每拍关键词动态选择；
-- **视觉事件句**：每拍按动词词典抽出"主体+动作+物件"的英文短句（`event_caption`），一拍一个事件、一镜最多两句并去重，写进 `Beat`/`Shot`；`build_prompt` 以它开头，风格串紧随其后，避免情节被角色/风格 token 挤到后面或被 CLIP 的 77-token 截断吃掉。
-
-旧版把陈胜专用的角色表和 8 镜方案写成常量，换故事就失效；现在这些常量已全部移除。已用《陈胜起义》《草船借箭》《火烧连营》三个不同故事验证同一条流水线。
-
-### 3.3 分镜来源二：LLM 结构化抽取（可选）
-
-部署任意 OpenAI 兼容 `/chat/completions` 服务后：
-
-```bash
-set SB_LLM_BASE=https://your-endpoint/v1
-set SB_LLM_KEY=sk-xxxx
-set SB_LLM_MODEL=qwen-plus
-python main.py --story D:/stories/my_story.txt --script-mode llm --backend mock
-```
-
-LLM 按固定 JSON schema 输出 `title / global_style / characters / beats`，人物外观和分镜通常更准。调用失败会自动回退到 rule 并在黑板里记录原因，不会中断流程。`--script-mode auto` 表示有 `SB_LLM_KEY` 或 `SB_LLM_BASE` 时先试 LLM，否则直接用 rule。
-
-### 3.4 出图后端
-
-| 后端 | 命令值 | 特点 |
-|---|---|---|
-| 本地渲染 | `--backend mock` | 纯 PIL 电影概念图，0 依赖，保证流程完整可跑 |
-| Z-Image | `--backend zimage` | `diffusers.ZImagePipeline`，真实本地 GPU 出图 |
-| 云侧 | `--backend cloud` | OpenAI 兼容 images 接口，需配置环境变量 |
-| 自动 | `--backend auto` | Z-Image → 云侧 → mock 依次降级 |
-
-### 3.5 验收与修复
-
-`story_agent/metrics.py` 计算四类分数，每项都有 **real（真实模型）** 和 **proxy（零依赖代理）** 两条路径，当前用哪条在日志与报告的 `modes` 字段里显式标注：
-
-- **CLIPScore**：`SB_REAL_CLIP=1` 加载本地 CLIP ViT-B/32，用标准 CLIPScore `2.5 × max(0, 图文余弦)` 并 clamp 到 0–1（raw cosine 同时记在 `raw_cosine` 字段可追溯）；否则用视觉线索色调匹配 + prompt token 覆盖的 `proxy`。注意这是评分口径换算，不提升图像语义本身：raw 0.28 → 0.71，对应 71/100；
-- **角色一致性**：`SB_REAL_DINO=1` 加载本地 DINOv2 ViT-B/14，取 CLS+patch 平均特征余弦；否则用角色参考图 vs 镜头图的颜色/结构代理；
-- **审美分**：曝光、对比、熵、锐度、色彩层数的像素统计启发式（无模型路径）；
-- **VLM 检查**：配置 `SB_VLM_ENDPOINT/KEY` 后调多模态模型；否则用规则式情节/构图/崩坏检查。
-
-跨镜一致性同理：`REAL_DINO` 开启时用 DINOv2 特征两两余弦，否则用 HSV 色彩直方图代理。
-
-不达标时：曝光/对比/锐度类问题做局部修复；情节不符或崩坏则换 seed 重画，单镜最多 `max_repair=2` 次。`proxy` 只表示未加载深度模型权重，不是写死的 1.0。
-
-#### 启用真实 CLIP / DINOv2
-
-```bash
-# 1) 下载权重到 models/eval/{clip,dinov2}（约 1 GB，走 hf-mirror + ModelScope）
-python tools/fetch_eval_models.py
-
-# 2) 开启真实指标（可只开其中一个）
-set SB_REAL_CLIP=1
-set SB_REAL_DINO=1
-python main.py --story caochuan --backend mock --shots 4
-```
-
-配置（均在 `config.py`，可用环境变量覆盖）：
-
-| 变量 | 默认 | 说明 |
-|---|---|---|
-| `SB_REAL_CLIP` | 关 | 真实 CLIPScore 开关 |
-| `SB_REAL_DINO` | 关 | 真实 DINOv2 一致性开关 |
-| `SB_CLIP_MODEL_DIR` | `models/eval/clip` | CLIP 权重目录 |
-| `SB_DINO_MODEL_DIR` | `models/eval/dinov2` | DINOv2 权重目录 |
-| `SB_EVAL_DEVICE` | `cuda` | 评估设备；`cpu` 可省显存但更慢 |
-| `SB_TH_CLIP` | `0.40` | CLIP 通过阈值。真实 CLIP 已改用 CLIPScore×2.5 口径，建议设 `0.60`（≈60/100）；默认值按 proxy 尺度校准 |
-
-实测（RTX 5060 Ti 16GB，512×288 图）：CLIP 加载 13.7s / 单张 1.3s，DINOv2 加载 0.7s / 单张 0.2s，合计峰值显存约 **0.97 GB**，可与 Z-Image 串行使用。模型只从本地加载（`local_files_only=True`），不联网。
-
-> **注意分数 calibrate**：real 与 proxy 的数值分布差异很大。实测同一张图 CLIP proxy≈0.57 而 real≈0.29（CLIP 余弦对中文古风图天然偏低），DINO proxy≈0.47 而 real≈0.78。默认阈值（`overall 0.60 / clip 0.40 / dino 0.42`）是按 proxy 设的，开启真实指标后 CLIP 项会大量判 FAIL。所有阈值都可用环境变量覆盖，无需改代码：
->
-> ```bash
-> set SB_TH_CLIP=0.20        # 真实 CLIP 推荐 0.18~0.25（中文 prompt + 古风图）
-> set SB_TH_DINO=0.55        # 真实 DINO 推荐 0.50~0.60
-> set SB_TH_OVERALL=0.55
-> ```
->
-> 正式实验前应在开发集上重新校准，不要直接混用两套分数做对比。跨镜一致性报告里的 `real(DINOv2 ViT-B/14)` 只作观测指标，不参与单镜 PASS 判定。
-
-### 3.6 分镜册与预览长图
-
-`ConsistencyAgent` 在最后生成 `contact_sheet.png`（网格总览）和 `preview.png`（长图）。预览长图按镜号依次绘制：标题条 → 景别/情绪/角色标签 → 画面描述 → 对应分镜图，适合直接横向滚动审阅。
-
----
-
-## 4. 完整执行方法
-
-### 4.1 命令参数
-
-| 参数 | 说明 |
-|---|---|
-| `--story NAME\|路径.txt` | `stories/` 下故事名（不含扩展名），或任意 `.txt` 路径 |
-| `--script-mode rule\|llm\|auto` | 分镜/剧本来源，默认 `rule` |
-| `--style` | 风格预设：`mythic_ink` / `qin_rain` / `newsreel_1911` / `wuxia_epic` / `comic`（日系动漫课本插图风）；留空按朝代自动推导。写错名字会直接报错，不再静默回退 |
-| `--backend auto\|zimage\|mock\|cloud` | 出图后端，默认 `auto`；最小运行用 `mock` |
-| `--mode auto\|offload\|sequential\|full_gpu\|cpu\|manual` | Z-Image 显存策略 |
-| `--shots 4..8` | 分镜数，默认 8，实际会限制到 4–8 |
-| `--size 宽x高` | 分辨率，默认 1024x576；16:9 且建议 16 的倍数 |
-| `--steps N` | 推理步数，Turbo 推荐 9 |
-| `--no-ref` | 跳过角色参考图，少一次模型调用 |
-
-### 4.2 故事输入
-
-内置故事在 `stories/`：`chensheng.txt`、`caochuan.txt`、`huoshao.txt`。
-
-```bash
-# 内置故事名
-python main.py --story huoshao --backend mock --shots 7
-
-# 指定文本文件（绝对路径也可用）
-python main.py --story E:/PyProj/t2i-story-agent/stories/caochuan.txt --backend mock
-```
-
-输出目录只取文件名 stem 做前缀，因此绝对路径不会生成非法目录名。
-
-### 4.3 真实 Z-Image（RTX 5060 Ti 16GB）
-
-结论：**能跑 GPU，但必须先把权重转成 BF16，并用 sequential offload**。
-
-```bash
-set PY=E:\Anaconda\envs\showo2\python.exe
-
-:: 1) 私有 vendor 注入 diffusers 0.36（不改动 conda 环境）
-%PY% tools\bootstrap_diffusers.py
-
-:: 2) 下载权重（HF 直连不可用时走 ModelScope CDN）
-%PY% tools\fetch_model.py
-
-:: 3) F32 → BF16：32.83 GB → 20.52 GB，加载 33s → 0.8s
-%PY% tools\convert_bf16.py
-
-:: 4) 先验 GPU
-set SB_MODEL_DIR=E:\PyProj\t2i-story-agent\models\Z-Image-Turbo-bf16
-%PY% tools\check_gpu.py --mode sequential --size 512x288
-
-:: 5) 完整真实运行
-%PY% main.py --story huoshao --backend zimage --mode sequential --shots 7 --size 512x288
-```
-
-> **常见错误**：只写 `--backend zimage` 而不设 `SB_MODEL_DIR` / `--mode sequential`，会默认加载 **F32 32.83GB 权重 + `cpu_offload`**，在首张图去噪时 native OOM/SIGSEGV（Python 栈里看不到）。现在启动阶段会直接拦下这个组合并打印修复提示。
-
-16GB 卡不能用 `full_gpu`；`offload`/`manual` 会因 DiT 约 12.3GB 装不下而 OOM/SIGSEGV。`sequential` 逐子模块换入，实测峰值显存约 **0.78GB**，单张 512×288 / 9 步约 3–4 分钟。已有真实结果见 `output/huoshao_20261117_212428/`：7 镜真实出图，6 镜通过，SHOT 03 因代理一致性指标误判而 `give_up`。
-
-### 4.4 云侧图像 / VLM
-
-```bash
-set SB_CLOUD_IMAGE_URL=https://your-endpoint/v1/images/generations
-set SB_CLOUD_IMAGE_KEY=sk-xxxx
-set SB_CLOUD_IMAGE_MODEL=z-image-turbo
-
-set SB_VLM_ENDPOINT=https://your-endpoint/v1/chat/completions
-set SB_VLM_API_KEY=sk-xxxx
-set SB_VLM_MODEL=qwen-vl-max
-
-python main.py --story chensheng --backend cloud --script-mode llm
-```
-
----
-
-## 5. 最小仓库与依赖
-
-`.gitignore` 的目标是：**仓库只保留能读懂和能跑 `rule + mock` 的最小集合**，大体积和可重建资源不入库。
-
-保留：
-
-```text
-main.py  config.py  story_agent/  stories/*.txt  tools/*.py
-requirements.txt  README.md  .gitignore  run.bat
-assets/preview_caochuan.png     # README 效果展示图
-```
-
-> 注意：虽然 `.gitignore` 忽略了整个 `output/`，但 `assets/` 不在忽略规则内，因此展示图可以正常入库。
-
-忽略：
-
-```text
-models/ vendor/ output/ .cache/        # 权重、私有 diffusers、运行产物、下载缓存
-.venv/ .venv-*/ venv/ env/             # 虚拟环境
-__pycache__/ *.py[cod]                 # Python 缓存
-.idea/ .vscode/ *.iml  *.log           # IDE 与日志
-```
-
-依赖分层：
-
-- **最小必需**：`numpy`、`Pillow` —— 足够跑 `rule + mock`；
-- **可选增强**：`opencv-python`（更好的图像统计，不装也有 numpy 回退）、`requests`（云侧接口/下载脚本）；
-- **真实 CLIP / DINOv2**：`torch>=2.7.0+cu128`、`transformers>=4.57.6`，权重经 `tools/fetch_eval_models.py` 下载到 `models/eval/`（该目录被 gitignore 忽略，可重建）；
-- **真实 Z-Image**：`torch>=2.7.0+cu128`、`diffusers==0.36.0`、`transformers>=4.57.6`、`accelerate>=1.0`、`safetensors>=0.4`。
-
-`tools/bootstrap_diffusers.py` 会从镜像下载 4.6MB wheel 并解压到 `vendor/`；`config.py` 自动把 `vendor/` 插到 `sys.path` 最前，因此不需要修改 conda 环境。
-
----
-
-## 6. 已知限制
-
-- Z-Image-Turbo 是纯 T2I，没有原生 IP-Adapter；角色一致性靠“固化外观 token + 固定 seed + 参考图验收”，不是像素级身份锁定。
-- 代理一致性指标可能把“参考板 vs 剧情画面”的构图差异误判为角色不一致；`SB_REAL_DINO=1` 用真实 DINOv2 特征可缓解。
-- rule 版姓名抽取基于姓氏字典 + 词频，生僻复姓或只出现一次的角色可能漏抽；用 `--script-mode llm` 可提升准确率。
-- prompt 以**中文情节为主体**（Z-Image 的 Qwen3 文本编码器支持中文），角色外观/镜头语言用英文作一致性锚点；真实 CLIPScore 对中文不友好，proxy 指标不受影响。
-- 预览与 HTML 使用中文字体；字体缺失时自动回退到 PIL 默认字体，不影响生成流程。
+仓库根目录的 `run.bat` 是一键批处理，配置好 Python 路径、真实 CLIP/DINOv2 指标与 Z-Image 后端后依次跑 `chensheng` 的 era 风格与 comic 风格两组（即报告首页对比图对应的运行）。Windows 下双击即可执行；只想无模型验证流水线时用上面 3.1 的命令。
